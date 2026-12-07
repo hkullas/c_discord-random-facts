@@ -81,7 +81,9 @@ Also include filename, and either (preferably) a line number or (if multi-part) 
 
 | ID | Status | File and location | Explanation and recommendation |
 | :--- | :--- | :--- | :--- |
-| 1.1a | Finding | `src/file_handler.c:25`, `read_api_key` | If the API key exceeds the buffer size, `fgets` can return a truncated value and the function treats it as success. Detect oversized input and return an error rather than accepting a partial key. |
-| 1.1b | Finding | `src/file_handler.c:31-35`, `read_api_key` | An empty key is accepted as success. Confirm whether empty credentials are valid; otherwise reject them at the input boundary. |
-| 1.2a | Finding | `src/file_handler.c:14`, `src/file_handler.c:26`, `read_api_key` | `perror` relies on `errno`, which may not describe invalid arguments or an end-of-file read failure. Review these paths and report the actual cause rather than potentially misleading system-error text. |
-| 1.1c | Finding | `src/main.c:12`, `main` | The program prints the API key to standard output. Review whether exposing the credential is necessary; avoid printing it if it is not. |
+| 1.1a | Violation | `src/file_handler.c:26`, `read_api_key` | `fgets` accepts truncated input when the API-key line exceeds the buffer. Detect missing newline or otherwise reject oversized input instead of treating partial data as a valid key. |
+| 1.1b | Finding | `src/file_handler.c:34-36`, `read_api_key` | A line containing only a newline is accepted as a successful empty API key. Confirm whether empty credentials are valid; otherwise reject them at the file-input boundary. |
+| 1.1c | Finding | `src/main.c:12`, `main` | The API key is printed to standard output. Review whether exposing this credential is necessary and avoid printing it if it is not. |
+| 1.2a | Finding | `src/file_handler.c:15`, `src/file_handler.c:22`, `src/file_handler.c:27`, `src/file_handler.c:39`, `read_api_key` | `errno` is reported for invalid arguments and `fgets` failure even when it may be stale or unrelated to the actual failure. Report errors based on the operation’s documented result, and use `errno` only where it is meaningful. |
+| 1.2b | Violation | `src/main.c:8`, `main` | The return value of `fprintf` is ignored. Handle or explicitly justify output failures so diagnostics are not silently lost. |
+| 1.2c | Violation | `src/main.c:12`, `main` | The return value of `printf` is ignored. Handle output errors or explicitly discard the result only when failure cannot affect program correctness. |

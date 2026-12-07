@@ -4,6 +4,7 @@
 
 #include "file_handler.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -11,19 +12,19 @@
 
 int read_api_key(char *api_key, size_t size) {
     if (api_key == NULL || size == 0) {
-        (void)fprintf(stderr, "Invalid arguments to read_api_key\n");
+        (void)fprintf(stderr, "%s:%d:%d Invalid arguments to read_api_key\n", __FILE__, __LINE__, errno);
         return -1;
     }
 
     FILE *file = fopen(API_KEY_FILE, "r");
 
     if (file == NULL) {
-        (void)fprintf(stderr, "Error opening API key file\n");
+        (void)fprintf(stderr, "%s:%d:%d Error opening API key file\n", __FILE__, __LINE__, errno);
         return -1;
     }
 
     if (fgets(api_key, size, file) == NULL) {
-        (void)fprintf(stderr, "Error reading API key from file\n");
+        (void)fprintf(stderr, "%s:%d:%d Error reading API key from file\n", __FILE__, __LINE__, errno);
         (void)fclose(file);
         return -1;
     }
@@ -35,7 +36,7 @@ int read_api_key(char *api_key, size_t size) {
     }
 
     if (fclose(file) != 0) {
-        (void)fprintf(stderr, "Error closing API key file\n");
+        (void)fprintf(stderr, "%s:%d:%d Error closing API key file\n", __FILE__, __LINE__, errno);
         return -1;
     }
 

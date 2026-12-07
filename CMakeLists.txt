@@ -14,3 +14,8 @@ target_include_directories(${PROJECT_NAME}
     PRIVATE
         inc
 )
+
+target_compile_definitions(${PROJECT_NAME}
+    PRIVATE
+        _CRT_SECURE_NO_WARNINGS
+)
