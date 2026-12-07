@@ -57,9 +57,9 @@ If code requires an exception to any guideline in Section 2 (Avoidance) or Secti
 ## :repeat: Review process
 > _Be **strict**; "Better safe than sorry" is important part of this process._
 
-Review the repository-maintained source files against the guidelines. AI may identify issues but must not correct or modify the code; all findings must be reviewed manually by a human.
+Review the repository-maintained source files against the guidelines (Sections 1, 2 and 3). AI may identify issues but must not correct or modify the code; all findings must be reviewed manually by a human.
 
-Provide the report as a reply that can be copied into a markdown file.
+Provide the report as a table inside a codeblock which can be copied into a markdown file.
 
 Use these statuses:
 
@@ -81,8 +81,7 @@ Also include filename, and either (preferably) a line number or (if multi-part) 
 
 | ID | Status | File and location | Explanation and recommendation |
 | :--- | :--- | :--- | :--- |
-| 1.1a | Finding | `src/file_handler.c`, `read_api_key` | `fgets` can fill the buffer without reading the full key, but the function accepts that truncated value as success. Detect whether the input exceeded the buffer and return an error rather than accepting a partial credential. |
-| 1.1b | Finding | `src/file_handler.c`, `read_api_key` | An empty key is accepted as success. Confirm whether an empty credential is valid; otherwise reject it at this input boundary. |
-| 1.2a | Violation | `src/file_handler.c`, `read_api_key` | When `fgets` fails, the result of `fclose(file)` is discarded. Check and handle the close result, or explicitly document why a close failure is safe to ignore on this error path. |
-| 1.2b | Finding | `src/file_handler.c`, `read_api_key` | `perror` is used for argument validation and read failures. For cases where `errno` may not describe the failure, such as end-of-file, the resulting message may be misleading. Consider reporting the failure using an error source that matches the actual condition. |
-| 1.2c | Finding | `src/main.c`, `main` | The API key is printed to standard output. Review whether exposing the credential in console output is intended; avoid printing it if it is unnecessary. |
+| 1.1a | Finding | `src/file_handler.c:25`, `read_api_key` | If the API key exceeds the buffer size, `fgets` can return a truncated value and the function treats it as success. Detect oversized input and return an error rather than accepting a partial key. |
+| 1.1b | Finding | `src/file_handler.c:31-35`, `read_api_key` | An empty key is accepted as success. Confirm whether empty credentials are valid; otherwise reject them at the input boundary. |
+| 1.2a | Finding | `src/file_handler.c:14`, `src/file_handler.c:26`, `read_api_key` | `perror` relies on `errno`, which may not describe invalid arguments or an end-of-file read failure. Review these paths and report the actual cause rather than potentially misleading system-error text. |
+| 1.1c | Finding | `src/main.c:12`, `main` | The program prints the API key to standard output. Review whether exposing the credential is necessary; avoid printing it if it is not. |
