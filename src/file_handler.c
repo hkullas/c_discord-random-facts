@@ -1,3 +1,8 @@
+/**
+ * @file file_handler.c
+ * @brief Handles reading and cleaning up the API keys from files.
+ */
+
 #include "file_handler.h"
 
 #include <ctype.h>
@@ -28,9 +33,9 @@ int read_api_key(char *api_key, size_t size) {
         return -1;
     }
 
-    FILE *file = fopen(API_KEY_FILE, "rb");
+    FILE *file = NULL;
 
-    if (file == NULL) {
+    if (fopen_s(&file, API_KEY_FILE, "rb") != 0 || file == NULL) {
         (void)fprintf(stderr, "%s:%d: Failed to open API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
         return -1;
     }

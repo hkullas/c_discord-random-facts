@@ -4,21 +4,23 @@ A simple Discord bot written in C that fetches random facts from the Gemini API,
 
 ## Purpose
 
-The main purpose of this project is to learn more about TCP and HTTP client implementations in C.
+The main purpose of this project is to learn more about TCP (_Winsock_) and HTTP client implementations in C.
 
 ## Standards
 
 Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is used as a coding guideline:
 
-1. Simple control flow
-2. All loops must have a fixed upper-bound
-3. No dynamic memory allocation after initialization
-4. Avoid excessive nesting
-5. Assertions are used to validate assumptions in private functions
-6. Data objects must be declared in the smallest possible scope
-7. Return values must be checked and handled appropriately
-8. Parameters must be validated in public functions
-9. No recursive functions
+1. Return values must be checked and handled appropriately
+2. Parameters must be validated in public functions
+3. All loops must have a fixed upper-bound
+4. No dynamic memory allocation after initialization
+5. No recursive functions
+6. Assertions are used to validate assumptions in private functions
+7. Simple control flow
+8. Avoid excessive nesting
+9. Data objects must be declared in the smallest possible scope
+
+> _Only repository-maintained source codes are reviewed per these standards._
 
 ## Documentation
 
@@ -36,4 +38,4 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 
 ## Use of AI
 
-AI (GitHub Copilot) is mainly used for research, documentation and code reviews.
+_GitHub Copilot_ is mainly used for research, documentation and other similar editorial tasks, as well as with code reviews.
