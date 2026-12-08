@@ -105,9 +105,9 @@ Use exactly the following template:
 ```text
 # Result
 
-## Repository:
-## Date and time:
-## Reviewed files:
+Repository:
+Date and time:
+Reviewed files:
 
 Classification:
 Location:
