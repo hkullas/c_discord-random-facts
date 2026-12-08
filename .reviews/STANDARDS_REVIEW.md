@@ -36,13 +36,14 @@ Use exactly the following template:
 ```text
 # Standards Report
 
-Repository:
-Date and time:
-Reviewed files:
+**Repository**:
+**Date and time**:
+**Reviewed files**:
 
-Coding standard:
-Issue:
-Improvements:
+**Coding standard**:
+**Location**:
+**Issue**:
+**Improvements**:
 ```
 
 Include the _"Standards Report"_ heading, and _"Repository"_, _"Date and time"_ and _"Reviewed files"_ information only once.
@@ -59,7 +60,7 @@ If no issues are identified, retain the _"Standards Report"_ heading, and _"Repo
 
 > Do **not** add, remove, rename, or reorder fields.
 
-> Do **not** use tables, bullet points, bold text, emojis, code blocks, or additional headings.
+> Do **not** use tables, bullet points, emojis, code blocks, or additional headings.
 
 > Do **not** include introductory text, summaries, or unrelated comments.
 

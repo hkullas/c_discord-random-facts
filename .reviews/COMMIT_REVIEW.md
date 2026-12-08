@@ -105,15 +105,15 @@ Use exactly the following template:
 ```text
 # Commit Report
 
-Repository:
-Date and time:
-Reviewed files:
+**Repository**:
+**Date and time**:
+**Reviewed files**:
 
-Classification:
-Location:
-Description:
-Impact:
-Recommendation:
+**Classification**:
+**Location**:
+**Description**:
+**Impact**:
+**Recommendation**:
 ```
 
 Include the _"Commit Report"_ heading, and _"Repository"_, _"Date and time"_ and _"Reviewed files"_ information only once.
@@ -132,7 +132,7 @@ If no issues are identified, retain the _"Commit Report"_ heading, and _"Reposit
 
 > Do **not** add, remove, rename, or reorder fields.
 
-> Do **not** use tables, bullet points, bold text, emojis, code blocks, or additional headings.
+> Do **not** use tables, bullet points, emojis, code blocks, or additional headings.
 
 > Do **not** include introductory text, summaries, or unrelated comments.
 

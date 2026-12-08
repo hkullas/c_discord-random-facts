@@ -19,6 +19,7 @@ static int cleanup(char *api_key, size_t api_key_size);
 int main(void) {
 
     // API key
+
     char api_key[API_KEY_SIZE];
 
     if (read_api_key(api_key, sizeof(api_key)) != 0) {
