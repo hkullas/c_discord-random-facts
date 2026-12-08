@@ -4,6 +4,7 @@
 
 #include "file_handler.h"
 
+#include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -32,13 +33,14 @@ int read_api_key(char *api_key, size_t size) {
             if (!feof(file)) {
                 (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
                 (void)fclose(file);
+                (void)cleanup_api_key(api_key, size);
                 return -1;
             }
 
             break;
         }
 
-        if (c == '\n' || c == '\r' || c == '\0') {
+        if (isspace((unsigned char)c) || c == '\0') {
             break;
         }
 
@@ -50,26 +52,45 @@ int read_api_key(char *api_key, size_t size) {
     if (i == size - 1U) {
         int next_c = fgetc(file);
 
-        if (next_c != EOF && next_c != '\n' && next_c != '\r' && next_c != '\0') {
+        if (next_c != EOF && !isspace((unsigned char)next_c) && next_c != '\0') {
             (void)fprintf(stderr, "%s:%d: API key exceeds maximum length of %zu characters\n", __FILE__, __LINE__, size - 1U);
             (void)fclose(file);
+            (void)cleanup_api_key(api_key, size);
             return -1;
         }
         else if (next_c == EOF && ferror(file)) {
             (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
             (void)fclose(file);
+            (void)cleanup_api_key(api_key, size);
             return -1;
         }
     }
 
     if (fclose(file) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to close API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+        (void)cleanup_api_key(api_key, size);
         return -1;
     }
 
     if (api_key[0] == '\0') {
         (void)fprintf(stderr, "%s:%d: API key file is empty: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+        (void)cleanup_api_key(api_key, size);
         return -1;
+    }
+
+    return 0;
+}
+
+int cleanup_api_key(char *api_key, size_t size) {
+    if (api_key == NULL || size == 0U) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for cleanup_api_key\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    volatile unsigned char *volatile_api_key = (volatile unsigned char *)api_key;
+
+    for (size_t i = 0; i < size; i++) {
+        volatile_api_key[i] = '\0';
     }
 
     return 0;
