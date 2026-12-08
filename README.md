@@ -36,4 +36,4 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 
 ## Use of AI
 
-AI is mainly used for research, documentation and code reviews.
+AI (GitHub Copilot) is mainly used for research, documentation and code reviews.
