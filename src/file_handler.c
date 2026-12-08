@@ -40,6 +40,7 @@ int read_api_key(char *api_key, size_t size) {
             break;
         }
 
+        // NOTE: API key is a single token; content after the first whitespace or NUL is intentionally ignored
         if (isspace((unsigned char)c) || c == '\0') {
             break;
         }
@@ -52,6 +53,7 @@ int read_api_key(char *api_key, size_t size) {
     if (i == size - 1U) {
         int next_c = fgetc(file);
 
+        // NOTE: API key is a single token; content after the first whitespace or NUL is intentionally ignored
         if (next_c != EOF && !isspace((unsigned char)next_c) && next_c != '\0') {
             (void)fprintf(stderr, "%s:%d: API key exceeds maximum length of %zu characters\n", __FILE__, __LINE__, size - 1U);
             (void)fclose(file);
