@@ -102,7 +102,7 @@ static int create_and_connect_to_socket(const char *hostname, const char *port) 
 
     if (res == SOCKET_ERROR) {
         (void)fprintf(stderr, "%s:%d: Unable to connect to server: %d\n", __FILE__, __LINE__, WSAGetLastError());
-        closesocket(socket_ctx);
+        (void)closesocket(socket_ctx);
         socket_ctx = INVALID_SOCKET;
         freeaddrinfo(address_list);
         return -1;
