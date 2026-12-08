@@ -49,6 +49,8 @@ Include the _"Standards Report"_ heading, and _"Repository"_, _"Date and time"_ 
 
 Repeat the fields from _"Coding standard"_ to _"Improvements"_ for each identified issue, separated by a single empty line.
 
+Place each field on its own line. End every field line with exactly two trailing spaces to enforce Markdown hard line breaks.
+
 Replace the empty field values with the corresponding review results.
 
 If no issues are identified, retain the _"Standards Report"_ heading, and _"Repository"_, _"Date and time"_ and _"Reviewed files"_ information, omit the issue fields, and write _"No issues found."_

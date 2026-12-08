@@ -90,7 +90,7 @@ Classify each identified issue as one of the following:
 - **FINDING**: A confirmed issue that should be addressed but is not critical.
 - **INCONCLUSIVE**: A potential issue that cannot be confirmed within the review scope or depends on external conditions.
 
-If an identified issue cannot be verified from the `git diff` alone, classify it as INCONCLUSIVE, except for performance-related cases as specified in the Review Criteria.
+If an identified issue cannot be verified from the `git diff` alone, classify it as **INCONCLUSIVE**, except for performance-related cases as specified in the Review Criteria.
 
 > Do **not** make assumptions.
 
@@ -119,6 +119,8 @@ Recommendation:
 Include the _"Commit Report"_ heading, and _"Repository"_, _"Date and time"_ and _"Reviewed files"_ information only once.
 
 Repeat the fields from _"Classification"_ to _"Recommendation"_ for each identified issue, separated by a single empty line.
+
+Place each field on its own line. End every field line with exactly two trailing spaces to enforce Markdown hard line breaks.
 
 Replace the empty field values with the corresponding review results.
 
