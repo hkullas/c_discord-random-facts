@@ -1,8 +1,9 @@
 #ifndef FILE_HANDLER_H
 #define FILE_HANDLER_H
 
-#include <stdio.h>
-#include <string.h>
+#include <stddef.h>
+
+#define API_KEY_SIZE 128U
 
 /**
  * Reads the API key from a file and stores it in the provided char array.

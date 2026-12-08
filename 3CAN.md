@@ -81,9 +81,8 @@ Also include filename, and either (preferably) a line number or (if multi-part) 
 
 | ID | Status | File and location | Explanation and recommendation |
 | :--- | :--- | :--- | :--- |
-| 1.1a | Violation | `src/file_handler.c:26`, `read_api_key` | `fgets` accepts truncated input when the API-key line exceeds the buffer. Detect missing newline or otherwise reject oversized input instead of treating partial data as a valid key. |
-| 1.1b | Finding | `src/file_handler.c:34-36`, `read_api_key` | A line containing only a newline is accepted as a successful empty API key. Confirm whether empty credentials are valid; otherwise reject them at the file-input boundary. |
-| 1.1c | Finding | `src/main.c:12`, `main` | The API key is printed to standard output. Review whether exposing this credential is necessary and avoid printing it if it is not. |
-| 1.2a | Finding | `src/file_handler.c:15`, `src/file_handler.c:22`, `src/file_handler.c:27`, `src/file_handler.c:39`, `read_api_key` | `errno` is reported for invalid arguments and `fgets` failure even when it may be stale or unrelated to the actual failure. Report errors based on the operation’s documented result, and use `errno` only where it is meaningful. |
-| 1.2b | Violation | `src/main.c:8`, `main` | The return value of `fprintf` is ignored. Handle or explicitly justify output failures so diagnostics are not silently lost. |
-| 1.2c | Violation | `src/main.c:12`, `main` | The return value of `printf` is ignored. Handle output errors or explicitly discard the result only when failure cannot affect program correctness. |
+| 1.1a | Violation | `src/file_handler.c:41-43`, `read_api_key` | A carriage return or NUL terminates parsing, but remaining bytes are not validated. Malformed input such as `key\rjunk` is accepted as `key`. Validate the complete first line and reject unexpected trailing data. |
+| 1.1b | Finding | `src/file_handler.c:70-73`, `read_api_key` | Whitespace-only API keys are accepted because only an empty string is rejected. Confirm whether whitespace-only credentials are valid; otherwise reject them at the input boundary. |
+| 1.2a | Violation | `src/main.c:10`, `main` | `fprintf` failure is explicitly discarded even though this is the error-reporting path. Handle the return value or document why losing this diagnostic is safe. |
+| 1.2b | Violation | `src/main.c:14`, `main` | `printf` failure is explicitly discarded while the program still returns success. Handle output failure or return an error when the required output cannot be written. |
+| 2.3a | Finding | `src/file_handler.c:15`, `src/file_handler.c:22`, `src/file_handler.c:33`, `src/file_handler.c:54`, `src/file_handler.c:59`, `src/file_handler.c:66`, `src/file_handler.c:71`, `read_api_key` | `read_api_key` writes diagnostics to `stderr` in addition to writing the API key. The documentation describes only the output buffer; document this side effect or centralize error reporting at the caller. |

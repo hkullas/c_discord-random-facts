@@ -4,39 +4,71 @@
 
 #include "file_handler.h"
 
-#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
 #define API_KEY_FILE ".secrets/api_key.txt"
 
 int read_api_key(char *api_key, size_t size) {
-    if (api_key == NULL || size == 0) {
-        (void)fprintf(stderr, "%s:%d:%d Invalid arguments to read_api_key\n", __FILE__, __LINE__, errno);
+    if (api_key == NULL || size <= 1U || size > INT_MAX) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for read_api_key\n", __FILE__, __LINE__);
         return -1;
     }
 
-    FILE *file = fopen(API_KEY_FILE, "r");
+    FILE *file = fopen(API_KEY_FILE, "rb");
 
     if (file == NULL) {
-        (void)fprintf(stderr, "%s:%d:%d Error opening API key file\n", __FILE__, __LINE__, errno);
+        (void)fprintf(stderr, "%s:%d: Failed to open API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
         return -1;
     }
 
-    if (fgets(api_key, size, file) == NULL) {
-        (void)fprintf(stderr, "%s:%d:%d Error reading API key from file\n", __FILE__, __LINE__, errno);
-        (void)fclose(file);
-        return -1;
+    size_t i = 0;
+
+    for (; i < size - 1U; i++) {
+        int c = fgetc(file);
+
+        if (c == EOF) {
+            if (!feof(file)) {
+                (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+                (void)fclose(file);
+                return -1;
+            }
+
+            break;
+        }
+
+        if (c == '\n' || c == '\r' || c == '\0') {
+            break;
+        }
+
+        api_key[i] = (char)c;
     }
 
-    size_t len = strlen(api_key);
+    api_key[i] = '\0';
 
-    if (len > 0 && api_key[len - 1] == '\n') {
-        api_key[len - 1] = '\0';
+    if (i == size - 1U) {
+        int next_c = fgetc(file);
+
+        if (next_c != EOF && next_c != '\n' && next_c != '\r' && next_c != '\0') {
+            (void)fprintf(stderr, "%s:%d: API key exceeds maximum length of %zu characters\n", __FILE__, __LINE__, size - 1U);
+            (void)fclose(file);
+            return -1;
+        }
+        else if (next_c == EOF && ferror(file)) {
+            (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+            (void)fclose(file);
+            return -1;
+        }
     }
 
     if (fclose(file) != 0) {
-        (void)fprintf(stderr, "%s:%d:%d Error closing API key file\n", __FILE__, __LINE__, errno);
+        (void)fprintf(stderr, "%s:%d: Failed to close API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+        return -1;
+    }
+
+    if (api_key[0] == '\0') {
+        (void)fprintf(stderr, "%s:%d: API key file is empty: %s\n", __FILE__, __LINE__, API_KEY_FILE);
         return -1;
     }
 
