@@ -4,7 +4,10 @@ A simple Discord bot written in C that fetches random facts from the Gemini API,
 
 ## Purpose
 
-The two main purposes of this project are **1)** to learn more about TCP (_Winsock_) and HTTP client implementations in C, as well as **2)** to compare different review processes; periodic repository reviews and stricter pre-commit reviews.
+The two main purposes of this project are
+
+1. to learn more about TCP (_Winsock_) and HTTP client implementations in C
+2. to compare different review processes; periodic repository reviews and stricter pre-commit reviews
 
 ## Standards
 
