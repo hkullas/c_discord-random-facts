@@ -1,48 +1,65 @@
 # Code Review Instructions
 
-## Review Scope
+## Scope
 
 - Review only repository-maintained code changes presented by `git diff` (excluding, for example, `*.md` files).
 - If the user explicitly specifies a repository, one or more files, a commit ID, or a commit range, restrict the review to the specified scope.
 - If multiple scope restrictions are provided, apply all of them.
 - Exclude third-party, vendored, and automatically generated code.
-- Use the diff as the sole source of code for the review.
-- Review only the changes and context lines included in the diff.
+- Use the `git diff` as the sole source of code for the review.
+- Review only the changes and context lines included in the `git diff`.
 - If the scope is ambiguous, ask for clarification before proceeding.
 
-> Do **not** open, read, search, or inspect any other files, including files referenced by the diff.
+> Do **not** open, read, search, or inspect any other files, including files referenced by the `git diff`.
 
-> Do **not** follow function calls, imports, includes, declarations, definitions, or dependencies beyond the diff.
+> Do **not** follow function calls, imports, includes, declarations, definitions, or dependencies beyond the `git diff`.
 
 > Do **not** expand the review scope under any circumstances.
 
 > Do **not** create or modify any files except the designated report file.
 
-## Review Criteria
+## Criteria
 
 Check the changes for:
 
+### Security
+
 1. Security vulnerabilities
-2. Input and parameter validation
-3. Return value validation
-4. Error handling and propagation
-5. Exception handling
-6. Memory and resource management
-7. Buffer overflows and out-of-bounds access
-8. Null pointer dereferencing
-9. Integer overflows and underflows
-10. Undefined behavior
-11. Logical errors
-12. Unhandled edge cases
-13. Type safety and implicit type conversions
-14. Concurrency, race conditions and deadlocks
-15. Object lifetime and ownership
-16. Initialization and state management
-17. API contract violations
-18. Incorrect asynchronous behavior
-19. Resource exhaustion and unbounded operations
-20. Sensitive data exposure
-21. Injection vulnerabilities
+2. Sensitive data exposure
+3. Injection vulnerabilities
+
+### Validation and Error Handling
+
+4. Input and parameter validation
+5. Return value validation
+6. Error handling and propagation
+7. Exception handling
+8. API contract violations
+
+### Memory and Resource Safety
+
+9. Memory and resource management
+10. Buffer overflows and out-of-bounds access
+11. Null pointer dereferencing
+12. Object lifetime and ownership
+13. Resource exhaustion and unbounded operations
+
+### Correctness and Reliability
+
+14. Integer overflows and underflows
+15. Undefined behavior
+16. Logical errors
+17. Unhandled edge cases
+18. Type safety and implicit type conversions
+19. Initialization and state management
+
+### Concurrency and Asynchronous Behavior
+
+20. Concurrency, race conditions and deadlocks
+21. Incorrect asynchronous behavior
+
+### Performance and Efficiency
+
 22. Performance bottlenecks
 23. Unnecessary computations and repeated operations
 24. Inefficient algorithms and data structures
@@ -55,9 +72,9 @@ Apply the review criteria according to the programming language, runtime, and fr
 
 The listed criteria are not exhaustive. Report any other objectively identifiable defects affecting security, correctness, reliability, or stability within the defined review scope.
 
-Report only clearly identifiable performance issues and optimization opportunities that can be justified directly from the diff.
+Report only clearly identifiable performance issues and optimization opportunities that can be justified directly from the `git diff`.
 
-Ignore speculative performance concerns, micro-optimizations, and cases requiring profiling, benchmarking, or information outside the diff.
+Ignore speculative performance concerns, micro-optimizations, and cases requiring profiling, benchmarking, or information outside the `git diff`.
 
 > Do **not** classify such performance-related cases as INCONCLUSIVE.
 
@@ -73,7 +90,7 @@ Classify each identified issue as one of the following:
 - **FINDING**: A confirmed issue that should be addressed but is not critical.
 - **INCONCLUSIVE**: A potential issue that cannot be confirmed within the review scope or depends on external conditions.
 
-If an identified issue cannot be verified from the diff alone, classify it as INCONCLUSIVE, except for performance-related cases as specified in the Review Criteria.
+If an identified issue cannot be verified from the `git diff` alone, classify it as INCONCLUSIVE, except for performance-related cases as specified in the Review Criteria.
 
 > Do **not** make assumptions.
 
@@ -88,9 +105,9 @@ Use exactly the following template:
 ```text
 # Result
 
-Repository:
-Date and time:
-Reviewed files:
+## Repository:
+## Date and time:
+## Reviewed files:
 
 Classification:
 Location:
