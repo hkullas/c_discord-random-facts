@@ -2,6 +2,10 @@
 
 A simple Discord bot written in C that fetches random facts from the Gemini API, based on the user input, and sends them back to the Discord channel.
 
+## Purpose
+
+The main purpose of this project is to learn more about TCP and HTTP client implementations in C.
+
 ## Standards
 
 Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is used as a coding guideline:
@@ -16,10 +20,6 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 8. Parameters must be validated in public functions
 9. No recursive functions
 
-## Purpose
-
-The main purpose of this project is to learn more about TCP and HTTP client implementations in C.
-
 ## Documentation
 
 - [TCP client](https://learn.microsoft.com/en-us/windows/win32/api/_winsock/) _(Custom implementation)_
@@ -32,3 +32,8 @@ The main purpose of this project is to learn more about TCP and HTTP client impl
 - [SQLite](https://www.sqlite.org/docs.html)
 - [CMake](https://cmake.org/documentation/)
 - [Git](https://git-scm.com/doc)
+- [Doxygen](https://www.doxygen.nl/manual/docblocks.html)
+
+## Use of AI
+
+AI is mainly used for research, documentation and code reviews.
