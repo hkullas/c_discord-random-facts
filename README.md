@@ -1,5 +1,7 @@
 # Discord Bot for Random Facts
 
+> _This is not meant to be a production-ready bot, but rather a learning project out of curiosity and experimentation._
+
 A simple Discord bot written in C that fetches random facts from the Gemini API, based on the user input, and sends them back to the Discord channel.
 
 ## Purpose
@@ -7,7 +9,7 @@ A simple Discord bot written in C that fetches random facts from the Gemini API,
 The two main purposes of this project are:
 
 1. to learn more about TCP (_Winsock_) and HTTP client implementations in C
-2. to compare different review processes; periodic repository reviews and stricter pre-commit reviews
+2. to compare different review processes; periodic [repository reviews](.reviews/STANDARDS_REVIEW.md) and stricter [pre-commit reviews](.reviews/COMMIT_REVIEW.md)
 
 ## Standards
 
