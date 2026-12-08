@@ -11,8 +11,11 @@
 - If the scope is ambiguous, ask for clarification before proceeding.
 
 > Do **not** open, read, search, or inspect any other files, including files referenced by the diff.
+
 > Do **not** follow function calls, imports, includes, declarations, definitions, or dependencies beyond the diff.
+
 > Do **not** expand the review scope under any circumstances.
+
 > Do **not** create or modify any files except the designated report file.
 
 ## Review Criteria
@@ -57,7 +60,9 @@ Report only clearly identifiable performance issues and optimization opportuniti
 Ignore speculative performance concerns, micro-optimizations, and cases requiring profiling, benchmarking, or information outside the diff.
 
 > Do **not** classify such performance-related cases as INCONCLUSIVE.
+
 > Do **not** report stylistic preferences, subjective improvements, or unrelated refactoring opportunities.
+
 > Do **not** generate issues merely to populate the report.
 
 ## Classification
@@ -77,8 +82,6 @@ If an identified issue cannot be verified from the diff alone, classify it as IN
 Write the review results to `REVIEW_REPORT.md`.
 
 If the report file already exists, overwrite its entire contents.
-
-> Do **not** append to or preserve previous review results.
 
 Use exactly the following template:
 
@@ -107,6 +110,11 @@ Use the actual file path and line number for Location.
 If no issues are identified, retain the heading and repository information, omit the issue fields, and write _"No issues found."_
 
 > Do **not** include the enclosing code fences in the report.
+
 > Do **not** add, remove, rename, or reorder fields.
+
 > Do **not** use tables, bullet points, bold text, emojis, code blocks, or additional headings.
+
 > Do **not** include introductory text, summaries, or unrelated comments.
+
+> Do **not** append to or preserve previous review results.
