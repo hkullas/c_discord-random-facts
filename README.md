@@ -30,7 +30,7 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 
 > _Only repository-maintained source codes are reviewed per these standards._
 
-## Documentation
+## Research
 
 - [TCP client](https://learn.microsoft.com/en-us/windows/win32/api/_winsock/) _(Custom implementation)_
 - [HTTP client](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers) _(Custom implementation)_

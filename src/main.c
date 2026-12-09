@@ -9,7 +9,7 @@
 #include "file_handler.h"
 #include "tcp_client.h"
 
-static int cleanup(char *api_key, size_t api_key_size);
+static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_client);
 
 /**
  * @brief Main function of the application.
@@ -18,27 +18,48 @@ static int cleanup(char *api_key, size_t api_key_size);
  */
 int main(void) {
 
-    // API key
+    // Initialization
 
     char api_key[API_KEY_SIZE];
 
+    tcp_client_t tcp_client = {
+        .hostname = DEFAULT_HOSTNAME,
+        .port = DEFAULT_PORT
+    };
+
+    // Get API key
+
     if (read_api_key(api_key, sizeof(api_key)) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to read API key\n", __FILE__, __LINE__);
-        (void)cleanup(api_key, sizeof(api_key));
+        (void)cleanup(api_key, sizeof(api_key), &tcp_client);
         return EXIT_FAILURE;
     }
 
-    // TCP client
+    // Setup TCP client
 
-    if (setup_tcp_connection("127.0.0.1", "8000") != 0) {
+    if (setup_tcp_connection(&tcp_client) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to set up TCP connection\n", __FILE__, __LINE__);
-        (void)cleanup(api_key, sizeof(api_key));
+        (void)cleanup(api_key, sizeof(api_key), &tcp_client);
         return EXIT_FAILURE;
     }
+
+    // Send TCP message
+
+    const char *message = "Hello, server!";
+
+    if (send_message(&tcp_client, message, (int)strlen(message)) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to send message\n", __FILE__, __LINE__);
+        (void)cleanup(api_key, sizeof(api_key), &tcp_client);
+        return EXIT_FAILURE;
+    }
+
+    // Receive data
+
+    //
 
     // Cleanup
 
-    if (cleanup(api_key, sizeof(api_key)) != 0) {
+    if (cleanup(api_key, sizeof(api_key), &tcp_client) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to do a full clean up\n", __FILE__, __LINE__);
         return EXIT_FAILURE;
     }
@@ -46,14 +67,35 @@ int main(void) {
     return EXIT_SUCCESS;
 }
 
-/** */
-static int cleanup(char *api_key, size_t api_key_size) {
-    if (api_key != NULL && api_key_size > 0U) {
-        if (cleanup_api_key(api_key, api_key_size) != 0) {
-            (void)fprintf(stderr, "%s:%d: Failed to clean up API key\n", __FILE__, __LINE__);
-            return EXIT_FAILURE;
+/**
+ * @brief Cleans up resources used by the application.
+ *
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in,out] api_key Pointer to the API key buffer to be cleaned up.
+ * @param[in] api_key_size Size of the API key buffer.
+ * @param[in,out] tcp_client Pointer to the TCP client structure to be cleaned up.
+ *
+ * @return 0 on success, -1 on error.
+ */
+static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_client) {
+    int res = 0;
+
+    if (tcp_client != NULL) {
+        if (cleanup_tcp_client(tcp_client) != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to clean up TCP client\n", __FILE__, __LINE__);
+            res = -1;
         }
     }
 
-    return EXIT_SUCCESS;
+    WSACleanup();
+
+    if (api_key != NULL && api_key_size > 0U) {
+        if (cleanup_api_key(api_key, api_key_size) != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to clean up API key\n", __FILE__, __LINE__);
+            res = -1;
+        }
+    }
+
+    return res;
 }

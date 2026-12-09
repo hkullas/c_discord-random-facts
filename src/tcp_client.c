@@ -12,28 +12,80 @@
 #include <ws2tcpip.h>
 
 static int initialize_winsock(void);
-static int create_and_connect_to_socket(const char *hostname, const char *port);
+static int create_and_connect_to_socket(struct tcp_client *tcp_client);
 static int get_address_list(const char *hostname, const char *port, struct addrinfo **address_list);
 static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx);
 static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx);
+static int close_socket(SOCKET socket_ctx);
 
-int setup_tcp_connection(const char *hostname, const char *port) {
-    if (hostname == NULL || port == NULL) {
+int setup_tcp_connection(struct tcp_client *tcp_client) {
+    if (tcp_client == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for setup_tcp_connection\n", __FILE__, __LINE__);
         return -1;
     }
-
-    if (initialize_winsock() != 0) {
-        WSACleanup();
+    else if (tcp_client->is_connected == true) {
+        (void)fprintf(stderr, "%s:%d: TCP client (%s) is already connected\n", __FILE__, __LINE__, tcp_client->hostname);
         return -1;
     }
 
-    if (create_and_connect_to_socket(hostname, port) != 0) {
-        WSACleanup();
+    // TODO: Does WSA need to be initialized only once per application?
+
+    if (initialize_winsock() != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to initialize Winsock\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    tcp_client->hostname = tcp_client->hostname != NULL ? tcp_client->hostname : DEFAULT_HOSTNAME;
+    tcp_client->port = tcp_client->port != NULL ? tcp_client->port : DEFAULT_PORT;
+    tcp_client->socket = INVALID_SOCKET;
+
+    if (create_and_connect_to_socket(tcp_client) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to create and/or connect to socket\n", __FILE__, __LINE__);
         return -1;
     }
 
     return 0;
+}
+
+int send_message(struct tcp_client *tcp_client, const char *message, int message_length) {
+    if (tcp_client == NULL || message == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for send_message\n", __FILE__, __LINE__);
+        return -1;
+    }
+    else if (tcp_client->socket == INVALID_SOCKET || tcp_client->is_connected == false) {
+        (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->hostname);
+        return -1;
+    }
+
+    int result = send(tcp_client->socket, message, (int)strlen(message), 0);
+
+    if (result == SOCKET_ERROR) {
+        (void)fprintf(stderr, "%s:%d: send failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+        return -1;
+    }
+
+    return 0;
+}
+
+int cleanup_tcp_client(struct tcp_client *tcp_client) {
+    if (tcp_client == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for cleanup_tcp_client\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    int res = 0;
+
+    if (tcp_client->is_connected == true && tcp_client->socket != INVALID_SOCKET) {
+        if (close_socket(tcp_client->socket) != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to close socket for TCP client (%s)\n", __FILE__, __LINE__, tcp_client->hostname);
+            res = -1;
+        }
+    }
+
+    tcp_client->socket = INVALID_SOCKET;
+    tcp_client->is_connected = false;
+
+    return res;
 }
 
 /**
@@ -56,22 +108,23 @@ static int initialize_winsock(void) {
 }
 
 /**
- * @brief Creates a socket and connects to the specified hostname and port.
+ * @brief Creates and connects a socket for the specified TCP client.
  *
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in] hostname The hostname to connect to.
- * @param[in] port The port to connect to.
+ * @param[in,out] tcp_client Pointer to a tcp_client_t structure containing the hostname and port.
  *
  * @return 0 on success, -1 on error.
  */
-static int create_and_connect_to_socket(const char *hostname, const char *port) {
-    assert(hostname != NULL);
-    assert(port != NULL);
+static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
+    assert(tcp_client->hostname != NULL);
+    assert(tcp_client->port != NULL);
+    assert(tcp_client->socket == INVALID_SOCKET);
+    assert(tcp_client->is_connected == false);
 
     struct addrinfo *address_list = NULL;
 
-    if (get_address_list(hostname, port, &address_list) != 0) {
+    if (get_address_list(tcp_client->hostname, tcp_client->port, &address_list) != 0) {
         freeaddrinfo(address_list);
         return -1;
     }
@@ -92,6 +145,9 @@ static int create_and_connect_to_socket(const char *hostname, const char *port) 
     }
 
     freeaddrinfo(address_list);
+
+    tcp_client->socket = socket_ctx;
+    tcp_client->is_connected = true;
 
     return 0;
 }
@@ -178,4 +234,31 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
     // TODO: Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
 
     return 0;
+}
+
+/**
+ * @brief Closes the specified socket and cleans up resources.
+ *
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in] socket_ctx The socket to be closed.
+ *
+ * @return 0 on success, -1 on error.
+ */
+static int close_socket(SOCKET socket_ctx) {
+    assert(socket_ctx != INVALID_SOCKET);
+
+    int res = 0;
+
+    if (shutdown(socket_ctx, SD_BOTH) == SOCKET_ERROR) {
+        (void)fprintf(stderr, "%s:%d: shutdown failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+        res = -1;
+    }
+
+    if (closesocket(socket_ctx) == SOCKET_ERROR) {
+        (void)fprintf(stderr, "%s:%d: closesocket failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+        res = -1;
+    }
+
+    return res;
 }
