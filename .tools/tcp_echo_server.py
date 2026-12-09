@@ -41,7 +41,6 @@ def main():
                         if not data:
                             break
 
-                        print("\n---")
                         # print(f"Length in bytes: {len(data)}")
                         # print(f"Bytes in hex: {data.hex(" ")}")
                         print(f"Received: {data.decode()}")
@@ -51,10 +50,10 @@ def main():
 
                         client.sendall(echo)
 
-                    print(f"\nDisconnected: {address}")
-                print(f"\nListening on {HOST}:{PORT}")
+                    print(f"Disconnected: {address}")
+                print(f"Listening on {HOST}:{PORT}")
         except KeyboardInterrupt:
-            print("\nShutting down the server.")
+            print("Shutting down the server.")
 
 if __name__ == "__main__":
     main()

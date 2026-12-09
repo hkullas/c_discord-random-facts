@@ -1,6 +1,5 @@
 /**
  * @file file_handler.c
- * @brief Handles reading and cleaning up the API keys from files.
  */
 
 #include "file_handler.h"

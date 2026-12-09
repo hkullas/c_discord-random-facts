@@ -1,6 +1,5 @@
 /**
  * @file tcp_client.h
- * @brief TCP client functionality.
  */
 
 #ifndef TCP_CLIENT_H
@@ -10,7 +9,9 @@
 #define DEFAULT_PORT "8000"
 
 #define MAX_SEND_BUFFER_SIZE 1024
+#define MIN_SEND_BUFFER_SIZE 16
 #define MAX_RECV_BUFFER_SIZE 1024
+#define MIN_RECV_BUFFER_SIZE 16
 
 #include <stdbool.h>
 
@@ -28,7 +29,6 @@ typedef struct tcp_client {
 
 /**
  * @brief Sets up a TCP connection to the specified hostname and port.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in,out] tcp_client Pointer to a tcp_client_t structure containing the hostname and port.
@@ -39,7 +39,6 @@ int setup_tcp_connection(struct tcp_client *tcp_client);
 
 /**
  * @brief Sends a message over the TCP connection.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
@@ -50,12 +49,20 @@ int setup_tcp_connection(struct tcp_client *tcp_client);
  */
 int send_message(struct tcp_client *tcp_client, const char *message, int message_size);
 
-/** */
+/**
+ * @brief Receives data from the TCP connection.
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
+ * @param[out] buffer Pointer to a buffer where the received data will be stored.
+ * @param[in] buffer_size Size of the buffer in bytes.
+ *
+ * @return 0 on success, -1 on error.
+ */
 int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size);
 
 /**
  * @brief Cleans up the TCP client by closing the socket and resetting its state.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in,out] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.

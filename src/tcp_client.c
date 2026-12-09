@@ -1,6 +1,5 @@
 /**
  * @file tcp_client.c
- * @brief TCP client functionality.
  */
 
 #include "tcp_client.h"
@@ -30,7 +29,8 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         return -1;
     }
 
-    // TODO: Does WSA need to be initialized only once per application?
+    // SEEK: Does WSA need to be initialized only once per application,
+    // even if there were multiple TCP clients?
 
     if (initialize_winsock() != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to initialize Winsock\n", __FILE__, __LINE__);
@@ -63,13 +63,41 @@ int send_message(struct tcp_client *tcp_client, const char *message, int message
         (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->hostname);
         return -1;
     }
-    else if (message_size <= 0 || message_size > MAX_SEND_BUFFER_SIZE) {
+    else if (message_size < MIN_SEND_BUFFER_SIZE || message_size > MAX_SEND_BUFFER_SIZE) {
         (void)fprintf(stderr, "%s:%d: Invalid message length for send_message\n", __FILE__, __LINE__);
         return -1;
     }
 
-    if (send(tcp_client->socket, message, message_size, 0) == SOCKET_ERROR) {
-        (void)fprintf(stderr, "%s:%d: send failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+    int res = 0;
+    int sent_bytes = 0;
+
+    while (sent_bytes < message_size) {
+        res = send(tcp_client->socket, (message + sent_bytes), (message_size - sent_bytes), 0);
+
+        if (res > 0) {
+            sent_bytes += res;
+            continue;
+        }
+        else if (res == SOCKET_ERROR) {
+            int error_code = WSAGetLastError();
+
+            if (error_code == WSAETIMEDOUT) {
+                (void)fprintf(stderr, "%s:%d: send timed out\n", __FILE__, __LINE__);
+            }
+            else {
+                (void)fprintf(stderr, "%s:%d: send failed: %d\n", __FILE__, __LINE__, error_code);
+            }
+
+            return -1;
+        }
+        else {
+            (void)fprintf(stderr, "%s:%d: An unexpected error occurred at send()\n", __FILE__, __LINE__);
+            return -1;
+        }
+    }
+
+    if (sent_bytes != message_size) {
+        (void)fprintf(stderr, "%s:%d: Sent bytes (%d) does not match message size (%d)\n", __FILE__, __LINE__, sent_bytes, message_size);
         return -1;
     }
 
@@ -85,34 +113,62 @@ int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
         (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->hostname);
         return -1;
     }
-    else if (buffer_size <= 0 || buffer_size > MAX_RECV_BUFFER_SIZE) {
+    else if (buffer_size < MIN_RECV_BUFFER_SIZE || buffer_size > MAX_RECV_BUFFER_SIZE) {
         (void)fprintf(stderr, "%s:%d: Invalid buffer size for receive_data\n", __FILE__, __LINE__);
         return -1;
     }
 
-    // TODO: Implement a proper loop to handle cases where
-    //   1) the message is split across multiple chunks; or
-    //   2) multiple messages are received in a single chunk.
-
     int res = 0;
+    int received_bytes = 0;
+    bool size_received = false;
+    int expected_size = 0;
 
-    do {
-        res = recv(tcp_client->socket, buffer, buffer_size - 1, 0);
+    while (received_bytes < buffer_size && (size_received == false || expected_size < received_bytes)) {
+        res = recv(tcp_client->socket, (buffer + received_bytes), (buffer_size - received_bytes - 1), 0);
 
         if (res > 0) {
-            buffer[res] = '\0';
-            return 0;
+            received_bytes += res;
+            buffer[received_bytes] = '\0';
+
+            if (size_received == false) {
+                char *semicolon_pos = strchr(buffer, ';');
+
+                if (semicolon_pos != NULL) {
+                    expected_size = (int)strtol(buffer, NULL, 10);
+                    size_received = true;
+                }
+            }
+
+            continue;
         }
         else if (res == 0) {
             (void)fprintf(stderr, "%s:%d: Connection closed by server\n", __FILE__, __LINE__);
             return -1;
         }
+        else if (res == SOCKET_ERROR) {
+            int error_code = WSAGetLastError();
+
+            if (error_code == WSAETIMEDOUT) {
+                (void)fprintf(stderr, "%s:%d: recv timed out\n", __FILE__, __LINE__);
+            }
+            else {
+                (void)fprintf(stderr, "%s:%d: recv failed: %d\n", __FILE__, __LINE__, error_code);
+            }
+
+            return -1;
+        }
         else {
-            (void)fprintf(stderr, "%s:%d: recv failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+            (void)fprintf(stderr, "%s:%d: An unexpected error occurred at recv()\n", __FILE__, __LINE__);
             return -1;
         }
     }
-    while (res > 0);
+
+    if (received_bytes != expected_size) {
+        (void)fprintf(stderr, "%s:%d: Received bytes (%d) does not match expected size (%d)\n", __FILE__, __LINE__, received_bytes, expected_size);
+        return -1;
+    }
+
+    buffer[received_bytes] = '\0';
 
     return 0;
 }
@@ -140,7 +196,6 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
 
 /**
  * @brief Initializes Winsock for use in the application.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @return 0 on success, -1 on error.
@@ -159,7 +214,6 @@ static int initialize_winsock(void) {
 
 /**
  * @brief Creates and connects a socket for the specified TCP client.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in,out] tcp_client Pointer to a tcp_client_t structure containing the hostname and port.
@@ -204,7 +258,6 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
 
 /**
  * @brief Retrieves the address list for the specified hostname and port.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] hostname The hostname to resolve.
@@ -238,7 +291,6 @@ static int get_address_list(const char *hostname, const char *port, struct addri
 
 /**
  * @brief Creates a socket using the specified address information.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] current_addr Pointer to a struct addrinfo containing the address information.
@@ -262,7 +314,6 @@ static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx) {
 
 /**
  * @brief Connects to the server using the specified address information and socket.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] current_addr Pointer to a struct addrinfo containing the address information.
@@ -288,7 +339,6 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
 
 /**
  * @brief Sets socket options for the specified TCP client.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in,out] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
@@ -316,7 +366,6 @@ static int set_socket_options(struct tcp_client *tcp_client) {
 
 /**
  * @brief Closes the specified socket and cleans up resources.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] socket_ctx The socket to be closed.

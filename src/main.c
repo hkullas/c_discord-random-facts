@@ -1,6 +1,5 @@
 /**
  * @file main.c
- * @brief Entry point for the application.
  */
 
 #include <stdio.h>
@@ -13,6 +12,7 @@ static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_cl
 
 /**
  * @brief Main function of the application.
+ * If error occurs, an error message is printed to stderr.
  *
  * @return EXIT_SUCCESS on success, EXIT_FAILURE on error.
  */
@@ -45,7 +45,7 @@ int main(void) {
 
     // Send TCP message
 
-    const char *message = "Hello, server!";
+    const char *message = "Hello, server! This is a test message from the TCP client.";
 
     if (send_message(&tcp_client, message, (int)strlen(message)) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to send message\n", __FILE__, __LINE__);
@@ -77,7 +77,6 @@ int main(void) {
 
 /**
  * @brief Cleans up resources used by the application.
- *
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in,out] api_key Pointer to the API key buffer to be cleaned up.
