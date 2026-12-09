@@ -1,11 +1,12 @@
 /**
  * @file tcp_client.c
- * @brief
+ * @brief TCP client functionality.
  */
 
 #include "tcp_client.h"
 
 #include <assert.h>
+#include <stdbool.h>
 #include <stdio.h>
 
 #include <winsock2.h>
@@ -16,6 +17,7 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client);
 static int get_address_list(const char *hostname, const char *port, struct addrinfo **address_list);
 static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx);
 static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx);
+static int set_socket_options(struct tcp_client *tcp_client);
 static int close_socket(SOCKET socket_ctx);
 
 int setup_tcp_connection(struct tcp_client *tcp_client) {
@@ -44,10 +46,15 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         return -1;
     }
 
+    if (set_socket_options(tcp_client) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to set socket options\n", __FILE__, __LINE__);
+        return -1;
+    }
+
     return 0;
 }
 
-int send_message(struct tcp_client *tcp_client, const char *message, int message_length) {
+int send_message(struct tcp_client *tcp_client, const char *message, int message_size) {
     if (tcp_client == NULL || message == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for send_message\n", __FILE__, __LINE__);
         return -1;
@@ -56,13 +63,56 @@ int send_message(struct tcp_client *tcp_client, const char *message, int message
         (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->hostname);
         return -1;
     }
+    else if (message_size <= 0 || message_size > MAX_SEND_BUFFER_SIZE) {
+        (void)fprintf(stderr, "%s:%d: Invalid message length for send_message\n", __FILE__, __LINE__);
+        return -1;
+    }
 
-    int result = send(tcp_client->socket, message, (int)strlen(message), 0);
-
-    if (result == SOCKET_ERROR) {
+    if (send(tcp_client->socket, message, message_size, 0) == SOCKET_ERROR) {
         (void)fprintf(stderr, "%s:%d: send failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
         return -1;
     }
+
+    return 0;
+}
+
+int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
+    if (tcp_client == NULL || buffer == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for receive_data\n", __FILE__, __LINE__);
+        return -1;
+    }
+    else if (tcp_client->socket == INVALID_SOCKET || tcp_client->is_connected == false) {
+        (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->hostname);
+        return -1;
+    }
+    else if (buffer_size <= 0 || buffer_size > MAX_RECV_BUFFER_SIZE) {
+        (void)fprintf(stderr, "%s:%d: Invalid buffer size for receive_data\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    // TODO: Implement a proper loop to handle cases where
+    //   1) the message is split across multiple chunks; or
+    //   2) multiple messages are received in a single chunk.
+
+    int res = 0;
+
+    do {
+        res = recv(tcp_client->socket, buffer, buffer_size - 1, 0);
+
+        if (res > 0) {
+            buffer[res] = '\0';
+            return 0;
+        }
+        else if (res == 0) {
+            (void)fprintf(stderr, "%s:%d: Connection closed by server\n", __FILE__, __LINE__);
+            return -1;
+        }
+        else {
+            (void)fprintf(stderr, "%s:%d: recv failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+            return -1;
+        }
+    }
+    while (res > 0);
 
     return 0;
 }
@@ -232,6 +282,34 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
     }
 
     // TODO: Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
+
+    return 0;
+}
+
+/**
+ * @brief Sets socket options for the specified TCP client.
+ *
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in,out] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
+ *
+ * @return 0 on success, -1 on error.
+ */
+static int set_socket_options(struct tcp_client *tcp_client) {
+    assert(tcp_client != NULL);
+    assert(tcp_client->socket != INVALID_SOCKET);
+
+    int timeout = 5000;
+
+    if (setsockopt(tcp_client->socket, SOL_SOCKET, SO_SNDTIMEO, (const char *)&timeout, sizeof(timeout)) == SOCKET_ERROR) {
+        (void)fprintf(stderr, "%s:%d: setsockopt (%d) failed: %d\n", __FILE__, __LINE__, SO_SNDTIMEO, WSAGetLastError());
+        return -1;
+    }
+
+    if (setsockopt(tcp_client->socket, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof(timeout)) == SOCKET_ERROR) {
+        (void)fprintf(stderr, "%s:%d: setsockopt (%d) failed: %d\n", __FILE__, __LINE__, SO_RCVTIMEO, WSAGetLastError());
+        return -1;
+    }
 
     return 0;
 }

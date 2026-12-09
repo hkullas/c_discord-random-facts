@@ -55,7 +55,15 @@ int main(void) {
 
     // Receive data
 
-    //
+    char recv_buffer[MAX_RECV_BUFFER_SIZE];
+
+    if (receive_data(&tcp_client, recv_buffer, (int)sizeof(recv_buffer)) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to receive data\n", __FILE__, __LINE__);
+        (void)cleanup(api_key, sizeof(api_key), &tcp_client);
+        return EXIT_FAILURE;
+    }
+
+    (void)printf("Received data: %s\n", recv_buffer);
 
     // Cleanup
 
@@ -81,6 +89,8 @@ int main(void) {
 static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_client) {
     int res = 0;
 
+    // TCP client cleanup
+
     if (tcp_client != NULL) {
         if (cleanup_tcp_client(tcp_client) != 0) {
             (void)fprintf(stderr, "%s:%d: Failed to clean up TCP client\n", __FILE__, __LINE__);
@@ -88,7 +98,11 @@ static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_cl
         }
     }
 
+    // WSA cleanup
+
     WSACleanup();
+
+    // API key cleanup
 
     if (api_key != NULL && api_key_size > 0U) {
         if (cleanup_api_key(api_key, api_key_size) != 0) {

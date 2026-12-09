@@ -1,6 +1,6 @@
 /**
  * @file tcp_client.h
- * @brief
+ * @brief TCP client functionality.
  */
 
 #ifndef TCP_CLIENT_H
@@ -8,6 +8,9 @@
 
 #define DEFAULT_HOSTNAME "127.0.0.1"
 #define DEFAULT_PORT "8000"
+
+#define MAX_SEND_BUFFER_SIZE 1024
+#define MAX_RECV_BUFFER_SIZE 1024
 
 #include <stdbool.h>
 
@@ -41,11 +44,14 @@ int setup_tcp_connection(struct tcp_client *tcp_client);
  *
  * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
  * @param[in] message Pointer to the message to be sent.
- * @param[in] message_length Length of the message in bytes.
+ * @param[in] message_size Length of the message in bytes.
  *
  * @return 0 on success, -1 on error.
  */
-int send_message(struct tcp_client *tcp_client, const char *message, int message_length);
+int send_message(struct tcp_client *tcp_client, const char *message, int message_size);
+
+/** */
+int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size);
 
 /**
  * @brief Cleans up the TCP client by closing the socket and resetting its state.
