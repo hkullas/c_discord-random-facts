@@ -123,7 +123,7 @@ int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
     bool size_received = false;
     int expected_size = 0;
 
-    while (received_bytes < buffer_size && (size_received == false || expected_size < received_bytes)) {
+    while (received_bytes < buffer_size && (size_received == false || received_bytes < expected_size)) {
         res = recv(tcp_client->socket, (buffer + received_bytes), (buffer_size - received_bytes - 1), 0);
 
         if (res > 0) {
