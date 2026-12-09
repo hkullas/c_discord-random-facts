@@ -2,14 +2,17 @@
 
 > _This is not meant to be a production-ready bot, but rather a learning project out of curiosity and experimentation._
 
-A simple Discord bot written in C that fetches random facts from the Gemini API, based on the user input, and sends them back to the Discord channel.
+A simple `Discord` bot written in `C` that asks random facts from the `Gemini API`, based on the user input, and sends them back to the Discord channel.
+
+Previous facts are stored in a separate `XML` file to prevent Gemini offering the same facts about the same subject again.
 
 ## Purpose
 
-The two main purposes of this project are:
+The three main purposes of this project are:
 
-1. to learn more about TCP (_Winsock_) and HTTP client implementations in C
-2. to compare different review processes; periodic [repository reviews](.reviews/STANDARDS_REVIEW.md) and stricter [pre-commit reviews](.reviews/COMMIT_REVIEW.md)
+1. to learn more about `TCP` (_Winsock_) and `HTTP` client implementations in C
+2. to compare different `review processes`; periodic [repository reviews](.reviews/STANDARDS_REVIEW.md) and stricter [pre-commit reviews](.reviews/COMMIT_REVIEW.md)
+3. to learn about `TLS` on the client side
 
 ## Standards
 
@@ -36,11 +39,10 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 - [Gemini API](https://aistudio.google.com/docs?codelanguage=rest)
 - [jsmn](https://github.com/zserge/jsmn)
 - [Discord API](https://docs.discord.com/developers/reference)
-- [SQLite](https://www.sqlite.org/docs.html)
 - [CMake](https://cmake.org/documentation/)
 - [Git](https://git-scm.com/doc)
 - [Doxygen](https://www.doxygen.nl/manual/docblocks.html)
 
 ## Use of AI
 
-_GitHub Copilot_ is mainly used for research, documentation and other similar editorial tasks, as well as with code reviews.
+`GitHub Copilot` is mainly used for research, documentation and other similar editorial tasks, as well as with code reviews.
