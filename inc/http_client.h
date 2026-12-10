@@ -19,6 +19,16 @@
  *
  * @return 0 on success, -1 on error.
  */
-int create_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size);
+int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size);
+
+/**
+ * @brief Parses the HTTP response received from the server.
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in] response Pointer to a char array containing the HTTP response.
+ *
+ * @return 0 on success, -1 on error.
+ */
+int parse_http_response(char *response);
 
 #endif // HTTP_CLIENT_H

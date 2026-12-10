@@ -63,7 +63,7 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
-    (void)printf("Received data: %s\n", recv_buffer);
+    // (void)printf("Received data:\n%s\n", recv_buffer);
 
     // Cleanup
 

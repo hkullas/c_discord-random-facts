@@ -19,7 +19,7 @@ int read_api_key(char *api_key, size_t size) {
 
     FILE *file = NULL;
 
-    if (fopen_s(&file, API_KEY_FILE, "rb") != 0 || file == NULL) {
+    if (fopen_s(&file, API_KEY_FILE, "rb") != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to open API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
         return -1;
     }

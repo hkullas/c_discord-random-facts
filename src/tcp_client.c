@@ -72,7 +72,7 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
     int request_size = MAX_SEND_BUFFER_SIZE;
     char request[request_size];
 
-    if (create_http_request(tcp_client, api_key, subject, request, &request_size) != 0) {
+    if (compose_http_request(tcp_client, api_key, subject, request, &request_size) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to create HTTP request\n", __FILE__, __LINE__);
         return -1;
     }
@@ -85,8 +85,8 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
     return 0;
 }
 
-int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
-    if (tcp_client == NULL || buffer == NULL) {
+int receive_data(struct tcp_client *tcp_client, char *recv_buffer, int recv_buffer_size) {
+    if (tcp_client == NULL || recv_buffer == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for receive_data\n", __FILE__, __LINE__);
         return -1;
     }
@@ -94,8 +94,8 @@ int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
         (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->address);
         return -1;
     }
-    else if (buffer_size < MIN_RECV_BUFFER_SIZE || buffer_size > MAX_RECV_BUFFER_SIZE) {
-        (void)fprintf(stderr, "%s:%d: Invalid buffer size for receive_data\n", __FILE__, __LINE__);
+    else if (recv_buffer_size < MIN_RECV_BUFFER_SIZE || recv_buffer_size > MAX_RECV_BUFFER_SIZE) {
+        (void)fprintf(stderr, "%s:%d: Invalid recv_buffer size for receive_data\n", __FILE__, __LINE__);
         return -1;
     }
 
@@ -104,18 +104,18 @@ int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
     bool size_received = false;
     int expected_size = 0;
 
-    while (received_bytes < buffer_size && (size_received == false || received_bytes < expected_size)) {
-        res = recv(tcp_client->socket, (buffer + received_bytes), (buffer_size - received_bytes - 1), 0);
+    while (received_bytes < recv_buffer_size && (size_received == false || received_bytes < expected_size)) {
+        res = recv(tcp_client->socket, (recv_buffer + received_bytes), (recv_buffer_size - received_bytes - 1), 0);
 
         if (res > 0) {
             received_bytes += res;
-            buffer[received_bytes] = '\0';
+            recv_buffer[received_bytes] = '\0';
 
             if (size_received == false) {
-                char *semicolon_pos = strchr(buffer, ';');
+                char *semicolon_pos = strchr(recv_buffer, ';');
 
                 if (semicolon_pos != NULL) {
-                    expected_size = (int)strtol(buffer, NULL, 10);
+                    expected_size = (int)strtol(recv_buffer, NULL, 10);
                     size_received = true;
                 }
             }
@@ -144,12 +144,16 @@ int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
         }
     }
 
+    /*
     if (received_bytes != expected_size) {
         (void)fprintf(stderr, "%s:%d: Received bytes (%d) does not match expected size (%d)\n", __FILE__, __LINE__, received_bytes, expected_size);
         return -1;
     }
+    */
 
-    buffer[received_bytes] = '\0';
+    recv_buffer[received_bytes] = '\0';
+
+    (void)parse_http_response(recv_buffer);
 
     return 0;
 }
@@ -234,6 +238,9 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
     tcp_client->socket = socket_ctx;
     tcp_client->is_connected = true;
 
+    assert(tcp_client->address != NULL);
+    assert(tcp_client->port != NULL);
+
     return 0;
 }
 
@@ -267,6 +274,8 @@ static int get_address_list(const char *address, const char *port, struct addrin
         return -1;
     }
 
+    assert(*address_list != NULL);
+
     return 0;
 }
 
@@ -289,6 +298,8 @@ static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx) {
         (void)fprintf(stderr, "%s:%d: Error at socket(): %d\n", __FILE__, __LINE__, WSAGetLastError());
         return -1;
     }
+
+    assert(*socket_ctx != INVALID_SOCKET);
 
     return 0;
 }
@@ -315,6 +326,8 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
 
     // TODO: Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
 
+    assert(*socket_ctx != INVALID_SOCKET);
+
     return 0;
 }
 
@@ -322,7 +335,7 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
  * @brief Sets socket options for the specified TCP client.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in,out] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
+ * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
  *
  * @return 0 on success, -1 on error.
  */

@@ -54,12 +54,12 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
- * @param[out] buffer Pointer to a buffer where the received data will be stored.
- * @param[in] buffer_size Size of the buffer in bytes.
+ * @param[out] recv_buffer Pointer to a buffer where the received data will be stored.
+ * @param[in] recv_buffer_size Size of the buffer in bytes.
  *
  * @return 0 on success, -1 on error.
  */
-int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size);
+int receive_data(struct tcp_client *tcp_client, char *recv_buffer, int recv_buffer_size);
 
 /**
  * @brief Cleans up the TCP client by closing the socket and resetting its state.

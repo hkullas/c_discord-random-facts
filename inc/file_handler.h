@@ -10,17 +10,6 @@
 #define API_KEY_SIZE 128U
 
 /**
- * @brief Cleans up the API key by securely zeroing out the memory used to store it.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in,out] api_key Buffer containing the API key to be cleaned up.
- * @param[in] size Size of the buffer in bytes.
- *
- * @return 0 on success, -1 on error.
- */
-int cleanup_api_key(char *api_key, size_t size);
-
-/**
  * @brief Reads the API key from a file and stores it in the provided char array.
  * If error occurs, an error message is printed to stderr.
  *
@@ -30,5 +19,16 @@ int cleanup_api_key(char *api_key, size_t size);
  * @return 0 on success, -1 on error.
  */
 int read_api_key(char *api_key, size_t size);
+
+/**
+ * @brief Cleans up the API key by securely zeroing out the memory used to store it.
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in,out] api_key Buffer containing the API key to be cleaned up.
+ * @param[in] size Size of the buffer in bytes.
+ *
+ * @return 0 on success, -1 on error.
+ */
+int cleanup_api_key(char *api_key, size_t size);
 
 #endif
