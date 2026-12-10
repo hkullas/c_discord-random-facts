@@ -11,6 +11,8 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
+#include "http_client.h"
+
 static int initialize_winsock(void);
 static int create_and_connect_to_socket(struct tcp_client *tcp_client);
 static int get_address_list(const char *hostname, const char *port, struct addrinfo **address_list);
@@ -68,11 +70,19 @@ int send_message(struct tcp_client *tcp_client, const char *message, int message
         return -1;
     }
 
+    int request_size = MAX_SEND_BUFFER_SIZE;
+    char request[request_size];
+
+    if (create_http_request(tcp_client, request, &request_size) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to create HTTP request\n", __FILE__, __LINE__);
+        return -1;
+    }
+
     int res = 0;
     int sent_bytes = 0;
 
-    while (sent_bytes < message_size) {
-        res = send(tcp_client->socket, (message + sent_bytes), (message_size - sent_bytes), 0);
+    while (sent_bytes < request_size) {
+        res = send(tcp_client->socket, (request + sent_bytes), (request_size - sent_bytes), 0);
 
         if (res > 0) {
             sent_bytes += res;
@@ -96,8 +106,8 @@ int send_message(struct tcp_client *tcp_client, const char *message, int message
         }
     }
 
-    if (sent_bytes != message_size) {
-        (void)fprintf(stderr, "%s:%d: Sent bytes (%d) does not match message size (%d)\n", __FILE__, __LINE__, sent_bytes, message_size);
+    if (sent_bytes != request_size) {
+        (void)fprintf(stderr, "%s:%d: Sent bytes (%d) does not match request size (%d)\n", __FILE__, __LINE__, sent_bytes, request_size);
         return -1;
     }
 
@@ -136,6 +146,7 @@ int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
                 if (semicolon_pos != NULL) {
                     expected_size = (int)strtol(buffer, NULL, 10);
                     size_received = true;
+                    (void)printf("Expected size: %d\n", expected_size);
                 }
             }
 

@@ -9,6 +9,7 @@ add_executable(${PROJECT_NAME}
     src/main.c
     src/file_handler.c
     src/tcp_client.c
+    src/http_client.c
 )
 
 target_include_directories(${PROJECT_NAME}

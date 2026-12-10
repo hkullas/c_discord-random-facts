@@ -9,7 +9,7 @@ import socket
 
 HOST = "127.0.0.1"
 PORT = 8000
-MAX_BUFFER_SIZE = 1024
+MAX_BUFFER_SIZE = 4096
 
 def main():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
@@ -43,10 +43,10 @@ def main():
 
                         # print(f"Length in bytes: {len(data)}")
                         # print(f"Bytes in hex: {data.hex(" ")}")
-                        print(f"Received: {data.decode()}")
+                        print(f"Received: {data.decode("latin-1")}")
 
                         echo_len = len(str(len(data))) + 1 + len(data)
-                        echo = f"{echo_len};{data.decode()}".encode()
+                        echo = f"{echo_len};{data.decode("latin-1")}".encode()
 
                         client.sendall(echo)
 
