@@ -43,10 +43,10 @@ def main():
 
                         # print(f"Length in bytes: {len(data)}")
                         # print(f"Bytes in hex: {data.hex(" ")}")
-                        print(f"Received: {data.decode("latin-1")}")
+                        print(f"Received: {data.decode()}")
 
                         echo_len = len(str(len(data))) + 1 + len(data)
-                        echo = f"{echo_len};{data.decode("latin-1")}".encode()
+                        echo = f"{echo_len};{data.decode()}".encode()
 
                         client.sendall(echo)
 

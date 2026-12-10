@@ -23,7 +23,7 @@ int main(void) {
     char api_key[API_KEY_SIZE];
 
     tcp_client_t tcp_client = {
-        .hostname = DEFAULT_HOSTNAME,
+        .address = DEFAULT_ADDRESS,
         .port = DEFAULT_PORT
     };
 
@@ -45,10 +45,10 @@ int main(void) {
 
     // Send TCP message
 
-    const char *message = "Hello, server! This is a test message from the TCP client.";
+    const char *subject = "Space exploration"; // TODO: Temporary value, replace with actual subject (= user input)
 
-    if (send_message(&tcp_client, message, (int)strlen(message)) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to send message\n", __FILE__, __LINE__);
+    if (prepare_and_send_message(&tcp_client, api_key, subject) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to prepare and/or send message\n", __FILE__, __LINE__);
         (void)cleanup(api_key, sizeof(api_key), &tcp_client);
         return EXIT_FAILURE;
     }

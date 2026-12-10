@@ -15,10 +15,13 @@
 
 static int initialize_winsock(void);
 static int create_and_connect_to_socket(struct tcp_client *tcp_client);
-static int get_address_list(const char *hostname, const char *port, struct addrinfo **address_list);
+static int get_address_list(const char *address, const char *port, struct addrinfo **address_list);
 static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx);
 static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx);
 static int set_socket_options(struct tcp_client *tcp_client);
+
+static int send_message(struct tcp_client *tcp_client, const char *request, int request_size);
+
 static int close_socket(SOCKET socket_ctx);
 
 int setup_tcp_connection(struct tcp_client *tcp_client) {
@@ -27,7 +30,7 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         return -1;
     }
     else if (tcp_client->is_connected == true) {
-        (void)fprintf(stderr, "%s:%d: TCP client (%s) is already connected\n", __FILE__, __LINE__, tcp_client->hostname);
+        (void)fprintf(stderr, "%s:%d: TCP client (%s) is already connected\n", __FILE__, __LINE__, tcp_client->address);
         return -1;
     }
 
@@ -39,7 +42,7 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         return -1;
     }
 
-    tcp_client->hostname = tcp_client->hostname != NULL ? tcp_client->hostname : DEFAULT_HOSTNAME;
+    tcp_client->address = tcp_client->address != NULL ? tcp_client->address : DEFAULT_ADDRESS;
     tcp_client->port = tcp_client->port != NULL ? tcp_client->port : DEFAULT_PORT;
     tcp_client->socket = INVALID_SOCKET;
 
@@ -56,58 +59,26 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
     return 0;
 }
 
-int send_message(struct tcp_client *tcp_client, const char *message, int message_size) {
-    if (tcp_client == NULL || message == NULL) {
-        (void)fprintf(stderr, "%s:%d: Invalid parameters for send_message\n", __FILE__, __LINE__);
+int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key, const char *subject) {
+    if (tcp_client == NULL || api_key == NULL || subject == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for prepare_and_send_message\n", __FILE__, __LINE__);
         return -1;
     }
     else if (tcp_client->socket == INVALID_SOCKET || tcp_client->is_connected == false) {
-        (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->hostname);
-        return -1;
-    }
-    else if (message_size < MIN_SEND_BUFFER_SIZE || message_size > MAX_SEND_BUFFER_SIZE) {
-        (void)fprintf(stderr, "%s:%d: Invalid message length for send_message\n", __FILE__, __LINE__);
+        (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->address);
         return -1;
     }
 
     int request_size = MAX_SEND_BUFFER_SIZE;
     char request[request_size];
 
-    if (create_http_request(tcp_client, request, &request_size) != 0) {
+    if (create_http_request(tcp_client, api_key, subject, request, &request_size) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to create HTTP request\n", __FILE__, __LINE__);
         return -1;
     }
 
-    int res = 0;
-    int sent_bytes = 0;
-
-    while (sent_bytes < request_size) {
-        res = send(tcp_client->socket, (request + sent_bytes), (request_size - sent_bytes), 0);
-
-        if (res > 0) {
-            sent_bytes += res;
-            continue;
-        }
-        else if (res == SOCKET_ERROR) {
-            int error_code = WSAGetLastError();
-
-            if (error_code == WSAETIMEDOUT) {
-                (void)fprintf(stderr, "%s:%d: send timed out\n", __FILE__, __LINE__);
-            }
-            else {
-                (void)fprintf(stderr, "%s:%d: send failed: %d\n", __FILE__, __LINE__, error_code);
-            }
-
-            return -1;
-        }
-        else {
-            (void)fprintf(stderr, "%s:%d: An unexpected error occurred at send()\n", __FILE__, __LINE__);
-            return -1;
-        }
-    }
-
-    if (sent_bytes != request_size) {
-        (void)fprintf(stderr, "%s:%d: Sent bytes (%d) does not match request size (%d)\n", __FILE__, __LINE__, sent_bytes, request_size);
+    if (send_message(tcp_client, request, request_size) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to send message\n", __FILE__, __LINE__);
         return -1;
     }
 
@@ -120,7 +91,7 @@ int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
         return -1;
     }
     else if (tcp_client->socket == INVALID_SOCKET || tcp_client->is_connected == false) {
-        (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->hostname);
+        (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->address);
         return -1;
     }
     else if (buffer_size < MIN_RECV_BUFFER_SIZE || buffer_size > MAX_RECV_BUFFER_SIZE) {
@@ -146,7 +117,6 @@ int receive_data(struct tcp_client *tcp_client, char *buffer, int buffer_size) {
                 if (semicolon_pos != NULL) {
                     expected_size = (int)strtol(buffer, NULL, 10);
                     size_received = true;
-                    (void)printf("Expected size: %d\n", expected_size);
                 }
             }
 
@@ -194,7 +164,7 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
 
     if (tcp_client->is_connected == true && tcp_client->socket != INVALID_SOCKET) {
         if (close_socket(tcp_client->socket) != 0) {
-            (void)fprintf(stderr, "%s:%d: Failed to close socket for TCP client (%s)\n", __FILE__, __LINE__, tcp_client->hostname);
+            (void)fprintf(stderr, "%s:%d: Failed to close socket for TCP client (%s)\n", __FILE__, __LINE__, tcp_client->address);
             res = -1;
         }
     }
@@ -227,19 +197,19 @@ static int initialize_winsock(void) {
  * @brief Creates and connects a socket for the specified TCP client.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in,out] tcp_client Pointer to a tcp_client_t structure containing the hostname and port.
+ * @param[in,out] tcp_client Pointer to a tcp_client_t structure containing the address and port.
  *
  * @return 0 on success, -1 on error.
  */
 static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
-    assert(tcp_client->hostname != NULL);
+    assert(tcp_client->address != NULL);
     assert(tcp_client->port != NULL);
     assert(tcp_client->socket == INVALID_SOCKET);
     assert(tcp_client->is_connected == false);
 
     struct addrinfo *address_list = NULL;
 
-    if (get_address_list(tcp_client->hostname, tcp_client->port, &address_list) != 0) {
+    if (get_address_list(tcp_client->address, tcp_client->port, &address_list) != 0) {
         freeaddrinfo(address_list);
         return -1;
     }
@@ -268,17 +238,17 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
 }
 
 /**
- * @brief Retrieves the address list for the specified hostname and port.
+ * @brief Retrieves the address list for the specified address and port.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in] hostname The hostname to resolve.
+ * @param[in] address The address to resolve.
  * @param[in] port The port to resolve.
  * @param[out] address_list Pointer to a struct addrinfo where the address list will be stored.
  *
  * @return 0 on success, -1 on error.
  */
-static int get_address_list(const char *hostname, const char *port, struct addrinfo **address_list) {
-    assert(hostname != NULL);
+static int get_address_list(const char *address, const char *port, struct addrinfo **address_list) {
+    assert(address != NULL);
     assert(port != NULL);
     assert(*address_list == NULL);
 
@@ -290,7 +260,7 @@ static int get_address_list(const char *hostname, const char *port, struct addri
     options.ai_socktype = SOCK_STREAM;
     options.ai_protocol = IPPROTO_TCP;
 
-    int res = getaddrinfo(hostname, port, &options, address_list);
+    int res = getaddrinfo(address, port, &options, address_list);
 
     if (res != 0) {
         (void)fprintf(stderr, "%s:%d: getaddrinfo failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
@@ -369,6 +339,57 @@ static int set_socket_options(struct tcp_client *tcp_client) {
 
     if (setsockopt(tcp_client->socket, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof(timeout)) == SOCKET_ERROR) {
         (void)fprintf(stderr, "%s:%d: setsockopt (%d) failed: %d\n", __FILE__, __LINE__, SO_RCVTIMEO, WSAGetLastError());
+        return -1;
+    }
+
+    return 0;
+}
+
+/**
+ * @brief Sends a message over the TCP connection.
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
+ * @param[in] request Pointer to the message to be sent.
+ * @param[in] request_size Length of the message in bytes.
+ *
+ * @return 0 on success, -1 on error.
+ */
+static int send_message(struct tcp_client *tcp_client, const char *request, int request_size) {
+    assert(tcp_client != NULL);
+    assert(request != NULL);
+    assert(request_size >= MIN_RECV_BUFFER_SIZE && request_size <= MAX_SEND_BUFFER_SIZE);
+
+    int res = 0;
+    int sent_bytes = 0;
+
+    while (sent_bytes < request_size) {
+        res = send(tcp_client->socket, (request + sent_bytes), (request_size - sent_bytes), 0);
+
+        if (res > 0) {
+            sent_bytes += res;
+            continue;
+        }
+        else if (res == SOCKET_ERROR) {
+            int error_code = WSAGetLastError();
+
+            if (error_code == WSAETIMEDOUT) {
+                (void)fprintf(stderr, "%s:%d: send timed out\n", __FILE__, __LINE__);
+            }
+            else {
+                (void)fprintf(stderr, "%s:%d: send failed: %d\n", __FILE__, __LINE__, error_code);
+            }
+
+            return -1;
+        }
+        else {
+            (void)fprintf(stderr, "%s:%d: An unexpected error occurred at send()\n", __FILE__, __LINE__);
+            return -1;
+        }
+    }
+
+    if (sent_bytes != request_size) {
+        (void)fprintf(stderr, "%s:%d: Sent bytes (%d) does not match request size (%d)\n", __FILE__, __LINE__, sent_bytes, request_size);
         return -1;
     }
 

@@ -11,21 +11,6 @@
 
 #define API_KEY_FILE ".secrets/api_key.txt"
 
-int cleanup_api_key(char *api_key, size_t size) {
-    if (api_key == NULL || size == 0U) {
-        (void)fprintf(stderr, "%s:%d: Invalid parameters for cleanup_api_key\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    volatile unsigned char *volatile_api_key = (volatile unsigned char *)api_key;
-
-    for (size_t i = 0; i < size; i++) {
-        volatile_api_key[i] = '\0';
-    }
-
-    return 0;
-}
-
 int read_api_key(char *api_key, size_t size) {
     if (api_key == NULL || size <= 1U || size > INT_MAX) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for read_api_key\n", __FILE__, __LINE__);
@@ -93,6 +78,21 @@ int read_api_key(char *api_key, size_t size) {
         (void)fprintf(stderr, "%s:%d: API key file is empty: %s\n", __FILE__, __LINE__, API_KEY_FILE);
         (void)cleanup_api_key(api_key, size);
         return -1;
+    }
+
+    return 0;
+}
+
+int cleanup_api_key(char *api_key, size_t size) {
+    if (api_key == NULL || size == 0U) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for cleanup_api_key\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    volatile unsigned char *volatile_api_key = (volatile unsigned char *)api_key;
+
+    for (size_t i = 0; i < size; i++) {
+        volatile_api_key[i] = '\0';
     }
 
     return 0;
