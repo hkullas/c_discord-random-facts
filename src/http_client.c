@@ -12,15 +12,13 @@
 
 #define MAX_HOSTNAME_SIZE 128
 #define MAX_USER_PROMPT_SIZE 64
-#define MAX_PAYLOAD_SIZE 1024
 #define MAX_STATUS_CODE_SIZE 4
 #define MAX_STATUS_MESSAGE_SIZE 64
 #define MAX_HEADER_COUNT 16
 #define MIN_HEADER_COUNT 2
 
 static const char POST_REQUEST_TEMPLATE[] =
-    "HTTP/1.1 200 OK\r\n"
-    // "POST /v1/models/gemini-3.1-flash-lite:generateContent HTTP/1.1\r\n"
+    "POST /v1/models/gemini-3.1-flash-lite:generateContent HTTP/1.1\r\n"
     "Host: %s\r\n"
     "x-goog-api-key: %s\r\n"
     "Accept: application/json\r\n"
@@ -71,10 +69,8 @@ static int compose_hostname(char *hostname, const char *address, const char *por
 static int compose_user_prompt(char *user_prompt, const char *subject);
 static int compose_payload(char *payload, int *payload_size, const char *user_prompt);
 
-static int parse_headers(char *response);
-static int validate_status_line(void);
-static int validate_header(void);
-static int parse_payload(void);
+static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked);
+static int validate_status_line(const char *header_line);
 
 int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size) {
     if (tcp_client == NULL || api_key == NULL || subject == NULL || request == NULL || request_size == NULL) {
@@ -127,27 +123,119 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
     return 0;
 }
 
-int parse_http_response(char *response) {
-    if (response == NULL) {
-        (void)fprintf(stderr, "%s:%d: Invalid parameters for parse_http_response\n", __FILE__, __LINE__);
+int parse_headers(char **current_pos, const char *line_break, bool *is_json_response, bool *is_chunked) {
+    if (current_pos == NULL || line_break == NULL || is_json_response == NULL || is_chunked == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for parse_headers\n", __FILE__, __LINE__);
         return -1;
     }
 
-    char separator[] = "\r\n\r\n";
-    char *payload = strstr(response, separator) + strlen(separator);
+    bool status_line_accepted = false;
 
+    while (strncmp(*current_pos, line_break, strlen(line_break)) != 0) {
+        char *line_end = strstr(*current_pos, line_break);
+
+        if (line_end == NULL) {
+            (void)fprintf(stderr, "%s:%d: Failed to find end of header line\n", __FILE__, __LINE__);
+            return -1;
+        }
+
+        *line_end = '\0';
+
+        if (validate_header(*current_pos, &status_line_accepted, is_json_response, is_chunked) != 0) {
+            (void)fprintf(stderr, "%s:%d: Invalid header line: %s\n", __FILE__, __LINE__, *current_pos);
+            return -1;
+        }
+
+        *line_end = '\r';
+        *current_pos = line_end + strlen(line_break);
+    }
+
+    return 0;
+}
+
+int parse_chunks(char **current_pos, const char *line_break, const char *zero_chunk, bool *missing_data, const char *received_end, char *payload) {
+    if (current_pos == NULL || line_break == NULL || zero_chunk == NULL || missing_data == NULL || received_end == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for parse_chunks\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    while (strncmp(*current_pos, zero_chunk, strlen(zero_chunk)) != 0) {
+        char *size_line_end = strstr(*current_pos, line_break);
+
+        if (size_line_end == NULL) {
+            *missing_data = true;
+            break;
+        }
+
+        *size_line_end = '\0';
+        errno = 0;
+
+        char *end;
+        long chunk_size = strtol(*current_pos, &end, 16);
+
+        if (end == *current_pos || *end != '\0' || errno == ERANGE || chunk_size < 0) {
+            (void)fprintf(stderr, "%s:%d: Invalid chunk size: %s\n", __FILE__, __LINE__, *current_pos);
+            return -1;
+        }
+
+        *size_line_end = '\r';
+
+        char *chunk_data_start = size_line_end + strlen(line_break);
+        size_t available_data = (size_t)(received_end - chunk_data_start);
+
+        if (available_data < (size_t)chunk_size + (size_t)strlen(line_break)) {
+            *missing_data = true;
+            break;
+        }
+        else if (strncmp((size_line_end + strlen(line_break) + (size_t)chunk_size), line_break, strlen(line_break)) == 0) {
+            *current_pos = size_line_end + strlen(line_break);
+            (*current_pos)[(size_t)chunk_size] = '\0';
+
+            (void)snprintf(payload, MAX_PAYLOAD_SIZE, "%s%s", payload, *current_pos);
+
+            (*current_pos)[(size_t)chunk_size] = '\r';
+            *current_pos += (size_t)chunk_size + strlen(line_break);
+        }
+        else {
+            (void)fprintf(stderr, "%s:%d: Expected CRLF after chunk data but did not find it\n", __FILE__, __LINE__);
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
+int parse_payload(char *payload) {
     if (payload == NULL) {
-        (void)fprintf(stderr, "%s:%d: Failed to find payload separator in HTTP response\n", __FILE__, __LINE__);
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for parse_payload\n", __FILE__, __LINE__);
         return -1;
     }
 
-    if (parse_headers(response) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to parse HTTP headers\n", __FILE__, __LINE__);
+    // TODO: Integrate jsmn to parse the JSON payload and extract the fact, identifier, and source_url fields.
+
+    (void)printf("Payload:\n%s\n", payload);
+
+    return 0;
+}
+
+int verify_end_of_data(const char *current_pos, const char *line_break, const char *zero_chunk, bool *missing_data, const char *received_end) {
+    if (current_pos == NULL || line_break == NULL || zero_chunk == NULL || missing_data == NULL || received_end == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for verify_end_of_data\n", __FILE__, __LINE__);
         return -1;
     }
 
-    // TODO: Parse the payload to extract the fact, identifier, and source URL
-    (void)parse_payload();
+    size_t available_data = (size_t)(received_end - current_pos);
+
+    if (available_data < (size_t)(strlen(zero_chunk) + strlen(line_break))) {
+        *missing_data = true;
+    }
+    else if (strncmp((current_pos + strlen(zero_chunk)), line_break, strlen(line_break)) == 0) {
+        // (void)printf("End of payload\n");
+    }
+    else {
+        (void)fprintf(stderr, "%s:%d: Expected end of payload but did not find it\n", __FILE__, __LINE__);
+        return -1;
+    }
 
     return 0;
 }
@@ -260,74 +348,123 @@ static int compose_payload(char *payload, int *payload_size, const char *user_pr
 }
 
 /**
- * @brief Parses the HTTP headers from the response.
+ * @brief Validates the HTTP header line.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in] response Pointer to a char array containing the HTTP response.
+ * @param[in] header_line Pointer to a char array containing the HTTP header line.
+ * @param[in,out] status_line_accepted Pointer to a boolean indicating whether the status line has been accepted.
+ * @param[in,out] is_json_response Pointer to a boolean indicating whether the response is JSON.
+ * @param[in,out] is_chunked Pointer to a boolean indicating whether the response is chunked.
  *
  * @return 0 on success, -1 on error.
  */
-static int parse_headers(char *response) {
-    assert(response != NULL);
+static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked) {
+    assert(header_line != NULL);
 
-    if (strncmp(response, "HTTP", 4) != 0) {
-        (void)fprintf(stderr, "%s:%d: Invalid HTTP status line:\n%s\n", __FILE__, __LINE__, response);
+    if (header_line == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameter for validate_status_line\n", __FILE__, __LINE__);
         return -1;
     }
 
-    char *status_code = strstr(response, " ") + 1;
+    // NOTE: HTTP/1.X status line is different from HTTP/2 status line;
+    // so for now only HTTP/1.1 is supported.
 
-    status_code[MAX_STATUS_CODE_SIZE - 1] = '\0';
-    response = status_code + strlen(status_code) + 1;
+    if (*status_line_accepted == false) {
+        if (strchr(header_line, ':') == NULL) {
+            if (validate_status_line(header_line) != 0) {
+                (void)fprintf(stderr, "%s:%d: Invalid status line: %s\n", __FILE__, __LINE__, header_line);
+                return -1;
+            }
 
-    char *status_message = response;
-    char *headers = strchr(response, '\r');
+            *status_line_accepted = true;
 
-    if (headers == NULL) {
-        (void)fprintf(stderr, "%s:%d: Invalid HTTP response:\n%s\n", __FILE__, __LINE__, response);
+            return 0;
+        }
+        else {
+            (void)fprintf(stderr, "%s:%d: Expected status line but found header line: %s\n", __FILE__, __LINE__, header_line);
+            return -1;
+        }
+    }
+
+    // NOTE: "In HTTP/1.X, a header is a case-insensitive name followed by a colon, then optional whitespace which will be ignored,  [...]"
+    // TODO: Implement a ASCII case-insensitive comparison helper.
+
+    if (strchr(header_line, ':') == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid header line: %s\n", __FILE__, __LINE__, header_line);
         return -1;
     }
 
-    char line_end[] = "\r\n";
+    const char *content_type = "Content-Type: ";
+    const char *transfer_encoding = "Transfer-Encoding: ";
+    const char *content_length = "Content-Length: ";
 
-    *headers = '\0';
-    headers = headers + strlen(line_end);
+    if (strncmp(header_line, content_type, strlen(content_type)) == 0) {
+        const char *content_type_value = header_line + strlen(content_type);
+        const char *app_json = "application/json";
+        const char *app_json_utf8 = "application/json; charset=utf-8";
 
-    if (strcmp(status_code, "200") != 0) {
-        (void)fprintf(stderr, "%s:%d: HTTP request failed: %s: %s\n", __FILE__, __LINE__, status_code, status_message);
-        return -1;
+        if (strcmp(content_type_value, app_json) != 0 && strcmp(content_type_value, app_json_utf8) != 0) {
+            (void)fprintf(stderr, "%s:%d: Invalid Content-Type value: %s\n", __FILE__, __LINE__, content_type_value);
+            return -1;
+        }
+
+        *is_json_response = true;
     }
+    else if (strncmp(header_line, transfer_encoding, strlen(transfer_encoding)) == 0) {
+        const char *transfer_encoding_value = header_line + strlen(transfer_encoding);
 
-    int header_line = 1;
+        if (strcmp(transfer_encoding_value, "chunked") != 0) {
+            (void)fprintf(stderr, "%s:%d: Invalid Transfer-Encoding value: %s\n", __FILE__, __LINE__, transfer_encoding_value);
+            return -1;
+        }
 
-    while (strncmp(headers, line_end, 2) != 0 && header_line < MAX_HEADER_COUNT) {
-        //
-
-        headers = strstr(headers, line_end) + strlen(line_end);
-
-        header_line++;
+        *is_chunked = true;
+    }
+    else if (strncmp(header_line, content_length, strlen(content_length)) == 0) {
+        (void)fprintf(stderr, "%s:%d: Content-Length header is not supported yet\n", __FILE__, __LINE__);
+        return -1;
     }
 
     return 0;
 }
 
-/** */
-static int validate_status_line(void) {
-    //
+/**
+ * @brief Validates the HTTP status line.
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in] header_line Pointer to a char array containing the HTTP status line.
+ *
+ * @return 0 on success, -1 on error.
+ */
+static int validate_status_line(const char *header_line) {
+    assert(header_line != NULL);
 
-    return 0;
-}
+    const char *http_version = "HTTP/1.1 ";
 
-/** */
-static int validate_header(void) {
-    //
+    if (strncmp(header_line, http_version, strlen(http_version)) != 0) {
+        (void)fprintf(stderr, "%s:%d: Invalid HTTP version in status line: %s\n", __FILE__, __LINE__, header_line);
+        return -1;
+    }
 
-    return 0;
-}
+    const char *current_pos = header_line + strlen(http_version);
+    const int status_code_length = 3;
 
-/** */
-static int parse_payload(void) {
-    //
+    errno = 0;
+
+    char *end;
+    long status_code = strtol(current_pos, &end, 10);
+
+    if (end == current_pos || (end - current_pos) != status_code_length || *end != ' ' || errno == ERANGE || status_code < 0) {
+        (void)fprintf(stderr, "%s:%d: Invalid status code in status line: %s\n", __FILE__, __LINE__, header_line);
+        return -1;
+    }
+
+    if ((size_t)status_code != 200) {
+        (void)fprintf(stderr, "%s:%d: Received non-200 status code: %ld: %s\n", __FILE__, __LINE__, status_code, current_pos);
+        return -1;
+    }
+
+    current_pos = end + 1;
 
     return 0;
 }

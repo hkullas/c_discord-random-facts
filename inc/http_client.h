@@ -7,6 +7,8 @@
 
 #include "tcp_client.h"
 
+#define MAX_PAYLOAD_SIZE 1024
+
 /**
  * @brief Creates an HTTP request for the specified TCP client.
  * If error occurs, an error message is printed to stderr.
@@ -22,13 +24,48 @@
 int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size);
 
 /**
- * @brief Parses the HTTP response received from the server.
+ * @brief Parses the HTTP headers from the received data.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in] response Pointer to a char array containing the HTTP response.
+ * @param[in,out] current_pos Pointer to a pointer to the current position in the received data buffer.
+ * @param[in] line_break Pointer to a char array containing the line break sequence.
+ * @param[in,out] is_json_response Pointer to a boolean indicating whether the response is JSON.
+ * @param[in,out] is_chunked Pointer to a boolean indicating whether the response is chunked.
  *
  * @return 0 on success, -1 on error.
  */
-int parse_http_response(char *response);
+int parse_headers(char **current_pos, const char *line_break, bool *is_json_response, bool *is_chunked);
+
+/** */
+int parse_payload(char *payload);
+
+/**
+ * @brief Parses the HTTP payload from the received data.
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in,out] current_pos Pointer to a pointer to the current position in the received data buffer.
+ * @param[in] line_break Pointer to a char array containing the line break sequence.
+ * @param[in] zero_chunk Pointer to a char array containing the zero chunk sequence.
+ * @param[in,out] missing_data Pointer to a boolean indicating whether more data is expected.
+ * @param[in] received_end Pointer to the end of the received data buffer.
+ * @param[out] payload Pointer to a char array where the parsed payload will be stored.
+ *
+ * @return 0 on success, -1 on error.
+ */
+int parse_chunks(char **current_pos, const char *line_break, const char *zero_chunk, bool *missing_data, const char *received_end, char *payload);
+
+/**
+ * @brief Verifies the end of the HTTP payload from the received data.
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in] current_pos Pointer to a pointer to the current position in the received data buffer.
+ * @param[in] line_break Pointer to a char array containing the line break sequence.
+ * @param[in] zero_chunk Pointer to a char array containing the zero chunk sequence.
+ * @param[in,out] missing_data Pointer to a boolean indicating whether more data is expected.
+ * @param[in] received_end Pointer to the end of the received data buffer.
+ *
+ * @return 0 on success, -1 on error.
+ */
+int verify_end_of_data(const char *current_pos, const char *line_break, const char *zero_chunk, bool *missing_data, const char *received_end);
 
 #endif // HTTP_CLIENT_H

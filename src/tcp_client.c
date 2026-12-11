@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+#include <string.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
@@ -99,44 +100,101 @@ int receive_data(struct tcp_client *tcp_client, char *recv_buffer, int recv_buff
         return -1;
     }
 
-    int res = 0;
     int received_bytes = 0;
-    bool size_received = false;
-    int expected_size = 0;
 
-    while (received_bytes < recv_buffer_size && (size_received == false || received_bytes < expected_size)) {
-        res = recv(tcp_client->socket, (recv_buffer + received_bytes), (recv_buffer_size - received_bytes - 1), 0);
+    bool headers_received = false;
+    bool payload_received = false;
+    bool is_json_response = false;
+    bool is_chunked = false;
+    bool missing_data = false;
+
+    char *current_pos = NULL;
+
+    char separator[] = "\r\n\r\n";
+    char line_break[] = "\r\n";
+    char zero_chunk[] = "0\r\n";
+
+    char payload[MAX_PAYLOAD_SIZE] = {0};
+
+    while (received_bytes < recv_buffer_size) {
+        int res = recv(tcp_client->socket, (recv_buffer + received_bytes), (recv_buffer_size - received_bytes - 1), 0);
 
         if (res > 0) {
             received_bytes += res;
             recv_buffer[received_bytes] = '\0';
 
-            if (size_received == false) {
-                char *semicolon_pos = strchr(recv_buffer, ';');
+            if (headers_received == false) {
+                char *headers_end = strstr(recv_buffer, separator);
 
-                if (semicolon_pos != NULL) {
-                    expected_size = (int)strtol(recv_buffer, NULL, 10);
-                    size_received = true;
+                if (headers_end != NULL) {
+                    headers_received = true;
+                    current_pos = recv_buffer;
+
+                    if (parse_headers(&current_pos, line_break, &is_json_response, &is_chunked) != 0) {
+                        (void)fprintf(stderr, "%s:%d: Failed to parse HTTP headers\n", __FILE__, __LINE__);
+                        return -1;
+                    }
+
+                    current_pos += strlen(line_break);
                 }
             }
 
-            continue;
+            const char *received_end = recv_buffer + received_bytes;
+
+            missing_data = false;
+
+            if (headers_received == true) {
+                if (is_json_response == false) {
+                    (void)fprintf(stderr, "%s:%d: Received non-JSON response\n", __FILE__, __LINE__);
+                    return -1;
+                }
+
+                if (is_chunked == true) {
+                    if (parse_chunks(&current_pos, line_break, zero_chunk, &missing_data, received_end, payload) != 0) {
+                        (void)fprintf(stderr, "%s:%d: Failed to parse HTTP payload chunks\n", __FILE__, __LINE__);
+                        return -1;
+                    }
+                }
+                else {
+                    (void)fprintf(stderr, "%s:%d: Non-chunked responses are not supported yet\n", __FILE__, __LINE__);
+                    return -1;
+                }
+
+                if (missing_data == true) {
+                    continue;
+                }
+
+                payload_received = true;
+            }
+
+            if (payload_received == true) {
+                if (verify_end_of_data(current_pos, line_break, zero_chunk, &missing_data, received_end) != 0) {
+                    (void)fprintf(stderr, "%s:%d: Failed to verify end of HTTP payload\n", __FILE__, __LINE__);
+                    return -1;
+                }
+
+                if (missing_data == true) {
+                    continue;
+                }
+
+                break;
+            }
         }
         else if (res == 0) {
             (void)fprintf(stderr, "%s:%d: Connection closed by server\n", __FILE__, __LINE__);
             return -1;
         }
         else if (res == SOCKET_ERROR) {
-            int error_code = WSAGetLastError();
+            int wsa_error_code = WSAGetLastError();
 
-            if (error_code == WSAETIMEDOUT) {
+            if (wsa_error_code == WSAETIMEDOUT) {
                 (void)fprintf(stderr, "%s:%d: recv timed out\n", __FILE__, __LINE__);
+                return -1;
             }
             else {
-                (void)fprintf(stderr, "%s:%d: recv failed: %d\n", __FILE__, __LINE__, error_code);
+                (void)fprintf(stderr, "%s:%d: recv failed: %d\n", __FILE__, __LINE__, wsa_error_code);
+                return -1;
             }
-
-            return -1;
         }
         else {
             (void)fprintf(stderr, "%s:%d: An unexpected error occurred at recv()\n", __FILE__, __LINE__);
@@ -144,16 +202,7 @@ int receive_data(struct tcp_client *tcp_client, char *recv_buffer, int recv_buff
         }
     }
 
-    /*
-    if (received_bytes != expected_size) {
-        (void)fprintf(stderr, "%s:%d: Received bytes (%d) does not match expected size (%d)\n", __FILE__, __LINE__, received_bytes, expected_size);
-        return -1;
-    }
-    */
-
-    recv_buffer[received_bytes] = '\0';
-
-    (void)parse_http_response(recv_buffer);
+    (void)parse_payload(payload);
 
     return 0;
 }
