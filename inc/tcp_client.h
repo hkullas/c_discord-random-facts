@@ -18,27 +18,27 @@
 #include <winsock2.h>
 
 /**
- * @brief Structure representing a TCP socket connection.
+ * @brief Structure representing a TCP client.
  */
 typedef struct tcp_client {
-    const char *address; /**< Address of the server */
-    const char *port; /**< Port number of the server */
-    SOCKET socket; /**< Socket descriptor */
-    bool is_connected; /**< Flag indicating whether the socket is connected */
+    const char *address; /*< Address of the server */
+    const char *port; /*< Port number of the server */
+    SOCKET socket; /*< Socket descriptor */
+    bool is_connected; /*< Flag indicating whether the socket is connected */
 } tcp_client_t;
 
 /**
- * @brief Sets up a TCP connection to the specified address and port.
+ * @brief Sets up a TCP connection for the specified TCP client.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in,out] tcp_client Pointer to a tcp_client_t structure containing the address and port.
+ * @param[in,out] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
  *
  * @return 0 on success, -1 on error.
  */
 int setup_tcp_connection(struct tcp_client *tcp_client);
 
 /**
- * @brief Sends a message over the TCP connection.
+ * @brief Prepares and sends a message over the TCP connection.
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
@@ -54,12 +54,16 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
- * @param[out] recv_buffer Pointer to a buffer where the received data will be stored.
- * @param[in] recv_buffer_size Size of the buffer in bytes.
+ * @param[out] fact_buffer Pointer to a char array where the received fact will be stored
+ * * @param[in] fact_buffer_size Size of the fact_buffer in bytes.
+ * @param[out] identifier_buffer Pointer to a char array where the received identifier will be stored
+ * @param[in] identifier_buffer_size Size of the identifier_buffer in bytes.
+ * @param[out] source_buffer Pointer to a char array where the received source will be stored
+ * @param[in] source_buffer_size Size of the source_buffer in bytes.
  *
  * @return 0 on success, -1 on error.
  */
-int receive_data(struct tcp_client *tcp_client, char *recv_buffer, int recv_buffer_size);
+int receive_data(struct tcp_client *tcp_client, char *fact_buffer, int fact_buffer_size, char *identifier_buffer, int identifier_buffer_size, char *source_buffer, int source_buffer_size);
 
 /**
  * @brief Cleans up the TCP client by closing the socket and resetting its state.

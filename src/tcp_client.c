@@ -86,8 +86,8 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
     return 0;
 }
 
-int receive_data(struct tcp_client *tcp_client, char *recv_buffer, int recv_buffer_size) {
-    if (tcp_client == NULL || recv_buffer == NULL) {
+int receive_data(struct tcp_client *tcp_client, char *fact_buffer, int fact_buffer_size, char *identifier_buffer, int identifier_buffer_size, char *source_buffer, int source_buffer_size) {
+    if (tcp_client == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for receive_data\n", __FILE__, __LINE__);
         return -1;
     }
@@ -95,10 +95,9 @@ int receive_data(struct tcp_client *tcp_client, char *recv_buffer, int recv_buff
         (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->address);
         return -1;
     }
-    else if (recv_buffer_size < MIN_RECV_BUFFER_SIZE || recv_buffer_size > MAX_RECV_BUFFER_SIZE) {
-        (void)fprintf(stderr, "%s:%d: Invalid recv_buffer size for receive_data\n", __FILE__, __LINE__);
-        return -1;
-    }
+
+    char recv_buffer[MAX_RECV_BUFFER_SIZE];
+    int recv_buffer_size = (int)sizeof(recv_buffer);
 
     int received_bytes = 0;
 
@@ -202,7 +201,7 @@ int receive_data(struct tcp_client *tcp_client, char *recv_buffer, int recv_buff
         }
     }
 
-    (void)parse_payload(payload);
+    (void)parse_payload(payload, fact_buffer, fact_buffer_size, identifier_buffer, identifier_buffer_size, source_buffer, source_buffer_size);
 
     return 0;
 }
@@ -229,7 +228,7 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
 }
 
 /**
- * @brief Initializes Winsock for use in the application.
+ * @brief Initializes Winsock for the application.
  * If error occurs, an error message is printed to stderr.
  *
  * @return 0 on success, -1 on error.
@@ -247,10 +246,10 @@ static int initialize_winsock(void) {
 }
 
 /**
- * @brief Creates and connects a socket for the specified TCP client.
+ * @brief Creates a socket and connects to the server for the specified TCP client.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in,out] tcp_client Pointer to a tcp_client_t structure containing the address and port.
+ * @param[in,out] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
  *
  * @return 0 on success, -1 on error.
  */
@@ -297,9 +296,9 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
  * @brief Retrieves the address list for the specified address and port.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in] address The address to resolve.
- * @param[in] port The port to resolve.
- * @param[out] address_list Pointer to a struct addrinfo where the address list will be stored.
+ * @param[in] address Pointer to a char array containing the address.
+ * @param[in] port Pointer to a char array containing the port.
+ * @param[out] address_list Pointer to a pointer to a struct addrinfo where the address list will be stored.
  *
  * @return 0 on success, -1 on error.
  */
@@ -329,11 +328,11 @@ static int get_address_list(const char *address, const char *port, struct addrin
 }
 
 /**
- * @brief Creates a socket using the specified address information.
+ * @brief Creates a socket for the specified address information.
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] current_addr Pointer to a struct addrinfo containing the address information.
- * @param[out] socket_ctx Pointer to a SOCKET where the created socket will be stored.
+ * @param[in,out] socket_ctx Pointer to a SOCKET that will be used to create the socket.
  *
  * @return 0 on success, -1 on error.
  */
@@ -354,7 +353,7 @@ static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx) {
 }
 
 /**
- * @brief Connects to the server using the specified address information and socket.
+ * @brief Connects to the server using the specified socket and address information.
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] current_addr Pointer to a struct addrinfo containing the address information.
@@ -384,7 +383,7 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
  * @brief Sets socket options for the specified TCP client.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
+ * @param[in,out] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
  *
  * @return 0 on success, -1 on error.
  */
@@ -408,12 +407,12 @@ static int set_socket_options(struct tcp_client *tcp_client) {
 }
 
 /**
- * @brief Sends a message over the TCP connection.
+ * @brief Sends a message over the TCP connection for the specified TCP client.
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
- * @param[in] request Pointer to the message to be sent.
- * @param[in] request_size Length of the message in bytes.
+ * @param[in] request Pointer to a char array containing the message to be sent.
+ * @param[in] request_size Size of the message to be sent in bytes.
  *
  * @return 0 on success, -1 on error.
  */
@@ -459,7 +458,7 @@ static int send_message(struct tcp_client *tcp_client, const char *request, int 
 }
 
 /**
- * @brief Closes the specified socket and cleans up resources.
+ * @brief Closes the specified socket.
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] socket_ctx The socket to be closed.

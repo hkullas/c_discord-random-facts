@@ -7,12 +7,16 @@
 
 #include "file_handler.h"
 #include "tcp_client.h"
+#include "http_client.h"
 
 static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_client);
 
 /**
- * @brief Main function of the application.
+ * @brief Entry point of the application.
  * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in] argc Number of command-line arguments.
+ * @param[in] argv Array of command-line argument strings.
  *
  * @return EXIT_SUCCESS on success, EXIT_FAILURE on error.
  */
@@ -55,15 +59,17 @@ int main(void) {
 
     // Receive data
 
-    char recv_buffer[MAX_RECV_BUFFER_SIZE];
+    char fact_buffer[MAX_FACT_SIZE];
+    char identifier_buffer[MAX_IDENTIFIER_SIZE];
+    char source_buffer[MAX_SOURCE_SIZE];
 
-    if (receive_data(&tcp_client, recv_buffer, (int)sizeof(recv_buffer)) != 0) {
+    if (receive_data(&tcp_client, fact_buffer, (int)sizeof(fact_buffer), identifier_buffer, (int)sizeof(identifier_buffer), source_buffer, (int)sizeof(source_buffer)) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to receive data\n", __FILE__, __LINE__);
         (void)cleanup(api_key, sizeof(api_key), &tcp_client);
         return EXIT_FAILURE;
     }
 
-    // (void)printf("Received data:\n%s\n", recv_buffer);
+    (void)fprintf(stdout, "Fact: %s\nIdentifier: %s\nSource: %s\n", fact_buffer, identifier_buffer, source_buffer);
 
     // Cleanup
 
@@ -79,9 +85,9 @@ int main(void) {
  * @brief Cleans up resources used by the application.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in,out] api_key Pointer to the API key buffer to be cleaned up.
- * @param[in] api_key_size Size of the API key buffer.
- * @param[in,out] tcp_client Pointer to the TCP client structure to be cleaned up.
+ * @param[in] api_key Pointer to a char array containing the API key.
+ * @param[in] api_key_size Size of the API key in bytes.
+ * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
  *
  * @return 0 on success, -1 on error.
  */

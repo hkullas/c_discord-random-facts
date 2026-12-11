@@ -18,6 +18,7 @@
 #define MAX_STATUS_MESSAGE_SIZE 64
 #define MAX_HEADER_COUNT 16
 #define MIN_HEADER_COUNT 2
+#define MAX_PAYLOAD_TOKENS 64
 
 static const char POST_REQUEST_TEMPLATE[] =
     "POST /v1/models/gemini-3.1-flash-lite:generateContent HTTP/1.1\r\n"
@@ -49,9 +50,9 @@ static const char PAYLOAD_TEMPLATE[] =
                 "\"properties\":{"
                     "\"fact\":{\"type\":\"STRING\"},"
                     "\"identifier\":{\"type\":\"STRING\"},"
-                    "\"source_url\":{\"type\":\"STRING\"}"
+                    "\"source\":{\"type\":\"STRING\"}"
                 "},"
-                "\"required\":[\"fact\",\"identifier\",\"source_url\"]"
+                "\"required\":[\"fact\",\"identifier\",\"source\"]"
             "}"
         "}"
     "}";
@@ -73,6 +74,8 @@ static int compose_payload(char *payload, int *payload_size, const char *user_pr
 
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked);
 static int validate_status_line(const char *header_line);
+
+static int jsoneq(const char *json, jsmntok_t *tok, const char *s);
 
 int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size) {
     if (tcp_client == NULL || api_key == NULL || subject == NULL || request == NULL || request_size == NULL) {
@@ -216,15 +219,67 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
     return 0;
 }
 
-int parse_payload(char *payload) {
+int parse_payload(char *payload, char *fact_buffer, int fact_buffer_size, char *identifier_buffer, int identifier_buffer_size, char *source_buffer, int source_buffer_size) {
     if (payload == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for parse_payload\n", __FILE__, __LINE__);
         return -1;
     }
 
-    // TODO: Integrate jsmn to parse the JSON payload and extract the fact, identifier, and source_url fields.
+    // NOTE: There is not (or rather, should not be) any kind of formatting or escaping in the payload.
 
-    (void)printf("Payload:\n%s\n", payload);
+    jsmn_parser parser;
+    jsmntok_t tokens[MAX_PAYLOAD_TOKENS];
+
+    jsmn_init(&parser);
+
+    int tok = jsmn_parse(&parser, payload, strlen(payload), tokens, MAX_PAYLOAD_TOKENS);
+
+    if (tok < 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to parse JSON payload: %d\n", __FILE__, __LINE__, tok);
+        return -1;
+    }
+    else if (tok == 0) {
+        (void)fprintf(stderr, "%s:%d: No tokens found in JSON payload\n", __FILE__, __LINE__);
+        return -1;
+    }
+    else if (tokens[0].type != JSMN_OBJECT) {
+        (void)fprintf(stderr, "%s:%d: Expected JSON object at root of payload\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    int res = 0;
+
+    for (int i = 1; i < tok; i++) {
+        if (jsoneq(payload, &tokens[i], "fact") == 0) {
+            res = snprintf(fact_buffer, (size_t)fact_buffer_size, "%.*s", tokens[i + 1].end - tokens[i + 1].start, payload + tokens[i + 1].start);
+
+            if (res < 0 || res >= fact_buffer_size) {
+                (void)fprintf(stderr, "%s:%d: Failed to copy fact from JSON payload\n", __FILE__, __LINE__);
+                return -1;
+            }
+        }
+        else if (jsoneq(payload, &tokens[i], "identifier") == 0) {
+            res = snprintf(identifier_buffer, (size_t)identifier_buffer_size, "%.*s", tokens[i + 1].end - tokens[i + 1].start, payload + tokens[i + 1].start);
+
+            if (res < 0 || res >= identifier_buffer_size) {
+                (void)fprintf(stderr, "%s:%d: Failed to copy identifier from JSON payload\n", __FILE__, __LINE__);
+                return -1;
+            }
+        }
+        else if (jsoneq(payload, &tokens[i], "source") == 0) {
+            res = snprintf(source_buffer, (size_t)source_buffer_size, "%.*s", tokens[i + 1].end - tokens[i + 1].start, payload + tokens[i + 1].start);
+
+            if (res < 0 || res >= source_buffer_size) {
+                (void)fprintf(stderr, "%s:%d: Failed to copy source URL from JSON payload\n", __FILE__, __LINE__);
+                return -1;
+            }
+        }
+    }
+
+    if (fact_buffer[0] == '\0' || identifier_buffer[0] == '\0' || source_buffer[0] == '\0') {
+        (void)fprintf(stderr, "%s:%d: Missing required fields in JSON payload\n", __FILE__, __LINE__);
+        return -1;
+    }
 
     return 0;
 }
@@ -252,12 +307,12 @@ int verify_end_of_data(const char *current_pos, const char *line_break, const ch
 }
 
 /**
- * @brief Creates the hostname for the HTTP request.
+ * @brief Composes the hostname for the HTTP request.
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in,out] hostname Pointer to a char array where the hostname will be stored.
- * @param[in] address Pointer to a char array containing the address.
- * @param[in] port Pointer to a char array containing the port.
+ * @param[in] address Pointer to a char array containing the server address.
+ * @param[in] port Pointer to a char array containing the server port.
  *
  * @return 0 on success, -1 on error.
  */
@@ -289,11 +344,11 @@ static int compose_hostname(char *hostname, const char *address, const char *por
 }
 
 /**
- * @brief Creates the user prompt for the HTTP request.
+ * @brief Composes the user prompt for the HTTP request.
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in,out] user_prompt Pointer to a char array where the user prompt will be stored.
- * @param[in] subject Pointer to a char array containing the subject.
+ * @param[in] subject Pointer to a char array containing the subject for the fact.
  *
  * @return 0 on success, -1 on error.
  */
@@ -323,7 +378,7 @@ static int compose_user_prompt(char *user_prompt, const char *subject) {
 }
 
 /**
- * @brief Creates the payload for the HTTP request.
+ * @brief Composes the payload for the HTTP request.
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in,out] payload Pointer to a char array where the payload will be stored.
@@ -363,9 +418,9 @@ static int compose_payload(char *payload, int *payload_size, const char *user_pr
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] header_line Pointer to a char array containing the HTTP header line.
- * @param[in,out] status_line_accepted Pointer to a boolean indicating whether the status line has been accepted.
- * @param[in,out] is_json_response Pointer to a boolean indicating whether the response is JSON.
- * @param[in,out] is_chunked Pointer to a boolean indicating whether the response is chunked.
+ * @param[in,out] status_line_accepted Pointer to a boolean indicating if the status line has been accepted.
+ * @param[in,out] is_json_response Pointer to a boolean indicating if the response is in JSON format.
+ * @param[in,out] is_chunked Pointer to a boolean indicating if the response uses chunked transfer encoding.
  *
  * @return 0 on success, -1 on error.
  */
@@ -479,4 +534,22 @@ static int validate_status_line(const char *header_line) {
     current_pos = end + 1;
 
     return 0;
+}
+
+/**
+ * @brief Compares a JSON token with a string.
+ * If error occurs, an error message is printed to stderr.
+ *
+ * @param[in] json Pointer to the JSON string.
+ * @param[in] tok Pointer to the JSON token.
+ * @param[in] s Pointer to the string to compare with the JSON token.
+ *
+ * @return 0 if the token matches the string, -1 otherwise.
+ */
+static int jsoneq(const char *json, jsmntok_t *tok, const char *s) {
+    if (tok->type == JSMN_STRING && (int)strlen(s) == (tok->end - tok->start) && strncmp(json + tok->start, s, (size_t)(tok->end - tok->start)) == 0) {
+        return 0;
+    }
+
+    return -1;
 }
