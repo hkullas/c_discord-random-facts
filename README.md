@@ -40,6 +40,7 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 - [jsmn](https://github.com/zserge/jsmn)
 - [Discord API](https://docs.discord.com/developers/reference)
 - [CMake](https://cmake.org/documentation/)
+- [Cppcheck](https://www.cppcheck.com/manual)
 - [Git](https://git-scm.com/doc)
 - [Doxygen](https://www.doxygen.nl/manual/docblocks.html)
 
