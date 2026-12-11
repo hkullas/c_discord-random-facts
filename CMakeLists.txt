@@ -4,6 +4,7 @@ project(discord-randomfacts LANGUAGES C)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
 
 add_executable(${PROJECT_NAME}
     src/main.c
@@ -26,38 +27,45 @@ target_link_libraries(${PROJECT_NAME}
 
 target_compile_options(discord-randomfacts PRIVATE
     -fdiagnostics-text-art-charset=ascii
+    -std=c17
     -Wall
     -Wextra
     -Wpedantic
     -Werror
+    -Wvla
+    -Walloca
+    -Wtrampolines
+    -Wjump-misses-init
+    -Wimplicit-fallthrough=5
+    -Wswitch-enum
+    -Wswitch-default
+    -Wundef
+    -Wunused-macros
+    -Warray-bounds=2
+    -Wstringop-overflow=4
+    -Wuse-after-free=3
+    -Wnull-dereference
     -Wformat=2
-    -Wmisleading-indentation
-    -Wconversion
-    -Wshadow
+    -Wformat-overflow=2
+    -Wformat-truncation=2
+    -Wformat-signedness
     -Wstrict-prototypes
     -Wmissing-prototypes
+    -Wmissing-variable-declarations
+    -Wold-style-definition
+    -Wconversion
+    -Warith-conversion
+    -Wcast-align=strict
     -Wcast-qual
-    -Wswitch-enum
-    -Wundef
-    -Wformat-overflow=2
-    # -Wvla
-    # -Wformat-truncation=2
-    # -fanalyzer
-)
-
-find_program(CPPCHECK_EXECUTABLE NAMES cppcheck REQUIRED)
-
-add_custom_target(static_analysis ALL
-    COMMAND ${CPPCHECK_EXECUTABLE}
-        -I${CMAKE_CURRENT_SOURCE_DIR}/inc
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-        --inconclusive
-        --check-level=exhaustive
-        --std=c17
-        --platform=win64
-        --library=windows
-        --error-exitcode=1
-        --enable=warning,performance,portability
-        # --enable=all
-    VERBATIM
+    -Wwrite-strings
+    -Wbad-function-cast
+    -Wshadow
+    -Wlogical-op
+    -Wduplicated-cond
+    -Wduplicated-branches
+    -Wnested-externs
+    -Wredundant-decls
+    -Wdouble-promotion
+    -Wfloat-equal
+    -Wbidi-chars=any,ucn
 )

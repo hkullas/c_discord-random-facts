@@ -70,8 +70,8 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
         return -1;
     }
 
-    int request_size = MAX_SEND_BUFFER_SIZE;
-    char request[request_size];
+    char request[4096] = {0};
+    int request_size = 0;
 
     if (compose_http_request(tcp_client, api_key, subject, request, &request_size) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to create HTTP request\n", __FILE__, __LINE__);
@@ -86,7 +86,7 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
     return 0;
 }
 
-int receive_data(struct tcp_client *tcp_client, char *fact_buffer, int fact_buffer_size, char *identifier_buffer, int identifier_buffer_size, char *source_buffer, int source_buffer_size) {
+int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identifier_buffer, char *source_buffer) {
     if (tcp_client == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for receive_data\n", __FILE__, __LINE__);
         return -1;
@@ -96,8 +96,8 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, int fact_buff
         return -1;
     }
 
-    char recv_buffer[MAX_RECV_BUFFER_SIZE];
-    int recv_buffer_size = (int)sizeof(recv_buffer);
+    char recv_buffer[4096] = {0};
+    int recv_buffer_size = 4096;
 
     int received_bytes = 0;
 
@@ -113,9 +113,14 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, int fact_buff
     char line_break[] = "\r\n";
     char zero_chunk[] = "0\r\n";
 
-    char payload[MAX_PAYLOAD_SIZE] = {0};
+    char payload[4096] = {0};
 
     while (received_bytes < recv_buffer_size) {
+        if (recv_buffer_size - received_bytes == 1) {
+            (void)fprintf(stderr, "%s:%d: Receive buffer is full\n", __FILE__, __LINE__);
+            return -1;
+        }
+
         int res = recv(tcp_client->socket, (recv_buffer + received_bytes), (recv_buffer_size - received_bytes - 1), 0);
 
         if (res > 0) {
@@ -201,7 +206,7 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, int fact_buff
         }
     }
 
-    if (parse_payload(payload, fact_buffer, fact_buffer_size, identifier_buffer, identifier_buffer_size, source_buffer, source_buffer_size) != 0) {
+    if (parse_payload(payload, fact_buffer, identifier_buffer, source_buffer) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to parse HTTP payload\n", __FILE__, __LINE__);
         return -1;
     }
@@ -230,12 +235,7 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
     return res;
 }
 
-/**
- * @brief Initializes Winsock for the application.
- * If error occurs, an error message is printed to stderr.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int initialize_winsock(void) {
     WSADATA wsaData;
     int res = WSAStartup(MAKEWORD(2, 2), &wsaData);
@@ -248,14 +248,7 @@ static int initialize_winsock(void) {
     return 0;
 }
 
-/**
- * @brief Creates a socket and connects to the server for the specified TCP client.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in,out] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
     assert(tcp_client->address != NULL);
     assert(tcp_client->port != NULL);
@@ -295,16 +288,7 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
     return 0;
 }
 
-/**
- * @brief Retrieves the address list for the specified address and port.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in] address Pointer to a char array containing the address.
- * @param[in] port Pointer to a char array containing the port.
- * @param[out] address_list Pointer to a pointer to a struct addrinfo where the address list will be stored.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int get_address_list(const char *address, const char *port, struct addrinfo **address_list) {
     assert(address != NULL);
     assert(port != NULL);
@@ -321,7 +305,7 @@ static int get_address_list(const char *address, const char *port, struct addrin
     int res = getaddrinfo(address, port, &options, address_list);
 
     if (res != 0) {
-        (void)fprintf(stderr, "%s:%d: getaddrinfo failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+        (void)fprintf(stderr, "%s:%d: getaddrinfo failed: %d\n", __FILE__, __LINE__, res);
         return -1;
     }
 
@@ -330,15 +314,7 @@ static int get_address_list(const char *address, const char *port, struct addrin
     return 0;
 }
 
-/**
- * @brief Creates a socket for the specified address information.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in] current_addr Pointer to a struct addrinfo containing the address information.
- * @param[in,out] socket_ctx Pointer to a SOCKET that will be used to create the socket.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx) {
     assert(current_addr != NULL);
     assert(*socket_ctx == INVALID_SOCKET);
@@ -355,15 +331,7 @@ static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx) {
     return 0;
 }
 
-/**
- * @brief Connects to the server using the specified socket and address information.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in] current_addr Pointer to a struct addrinfo containing the address information.
- * @param[in] socket_ctx Pointer to a SOCKET that will be used to connect to the server.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) {
     assert(current_addr != NULL);
     assert(*socket_ctx != INVALID_SOCKET);
@@ -382,14 +350,7 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
     return 0;
 }
 
-/**
- * @brief Sets socket options for the specified TCP client.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int set_socket_options(struct tcp_client *tcp_client) {
     assert(tcp_client != NULL);
     assert(tcp_client->socket != INVALID_SOCKET);
@@ -409,20 +370,10 @@ static int set_socket_options(struct tcp_client *tcp_client) {
     return 0;
 }
 
-/**
- * @brief Sends a message over the TCP connection for the specified TCP client.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
- * @param[in] request Pointer to a char array containing the message to be sent.
- * @param[in] request_size Size of the message to be sent in bytes.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int send_message(struct tcp_client *tcp_client, const char *request, int request_size) {
     assert(tcp_client != NULL);
     assert(request != NULL);
-    assert(request_size >= MIN_RECV_BUFFER_SIZE && request_size <= MAX_SEND_BUFFER_SIZE);
 
     int res = 0;
     int sent_bytes = 0;
@@ -460,14 +411,7 @@ static int send_message(struct tcp_client *tcp_client, const char *request, int 
     return 0;
 }
 
-/**
- * @brief Closes the specified socket.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in] socket_ctx The socket to be closed.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int close_socket(SOCKET socket_ctx) {
     assert(socket_ctx != INVALID_SOCKET);
 

@@ -12,14 +12,6 @@
 
 #include "tcp_client.h"
 
-#define MAX_HOSTNAME_SIZE 128
-#define MAX_USER_PROMPT_SIZE 64
-#define MAX_STATUS_CODE_SIZE 4
-#define MAX_STATUS_MESSAGE_SIZE 64
-#define MAX_HEADER_COUNT 16
-#define MIN_HEADER_COUNT 2
-#define MAX_PAYLOAD_TOKENS 64
-
 static const char POST_REQUEST_TEMPLATE[] =
     "POST /v1/models/gemini-3.1-flash-lite:generateContent HTTP/1.1\r\n"
     "Host: %s\r\n"
@@ -68,9 +60,7 @@ static const char SYSTEM_INSTRUCTION_TEMPLATE[] =
 
 static const char USER_PROMPT_TEMPLATE[] = "Generate a fact about the following subject: %s";
 
-static int compose_hostname(char *hostname, const char *address, const char *port);
-static int compose_user_prompt(char *user_prompt, const char *subject);
-static int compose_payload(char *payload, int *payload_size, const char *user_prompt);
+static int compose_payload(char *payload, const char *user_prompt);
 
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked);
 static int validate_status_line(const char *header_line);
@@ -82,32 +72,29 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         (void)fprintf(stderr, "%s:%d: Invalid parameters for compose_http_request\n", __FILE__, __LINE__);
         return -1;
     }
-    else if (*request_size < MIN_SEND_BUFFER_SIZE || *request_size > MAX_SEND_BUFFER_SIZE) {
-        (void)fprintf(stderr, "%s:%d: Invalid message length for compose_http_request\n", __FILE__, __LINE__);
+
+    char hostname[4096] = {0};
+
+    if (snprintf(hostname, (size_t)4096, "%s:%s", tcp_client->address, tcp_client->port) < 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to compose hostname\n", __FILE__, __LINE__);
         return -1;
     }
 
-    char hostname[MAX_HOSTNAME_SIZE];
+    char user_prompt[4096] = {0};
 
-    if (compose_hostname(hostname, tcp_client->address, tcp_client->port) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to compose header\n", __FILE__, __LINE__);
+    if (snprintf(user_prompt, (size_t)4096, USER_PROMPT_TEMPLATE, subject) < 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to compose user prompt\n", __FILE__, __LINE__);
         return -1;
     }
 
-    char user_prompt[MAX_USER_PROMPT_SIZE];
+    char payload[4096] = {0};
 
-    if (compose_user_prompt(user_prompt, subject) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to compose header\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    int payload_size = MAX_PAYLOAD_SIZE;
-    char payload[MAX_PAYLOAD_SIZE];
-
-    if (compose_payload(payload, &payload_size, user_prompt) != 0) {
+    if (compose_payload(payload, user_prompt) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to compose payload\n", __FILE__, __LINE__);
         return -1;
     }
+
+    int payload_size = snprintf(NULL, 0, "%s", payload);
 
     *request_size = snprintf(NULL, 0, POST_REQUEST_TEMPLATE, hostname, api_key, payload_size, payload);
 
@@ -115,13 +102,18 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         (void)fprintf(stderr, "%s:%d: Failed to calculate request size\n", __FILE__, __LINE__);
         return -1;
     }
-    else if (*request_size >= MAX_SEND_BUFFER_SIZE) {
-        (void)fprintf(stderr, "%s:%d: Request size exceeds maximum allowed size\n", __FILE__, __LINE__);
+    else if (*request_size >= 4096) {
+        (void)fprintf(stderr, "%s:%d: Request size exceeds buffer size\n", __FILE__, __LINE__);
         return -1;
     }
 
-    if (snprintf(request, (size_t)(*request_size + 1), POST_REQUEST_TEMPLATE, hostname, api_key, payload_size, payload) < 0) {
+    if (snprintf(request, (size_t)4096, POST_REQUEST_TEMPLATE, hostname, api_key, payload_size, payload) < 0) {
         (void)fprintf(stderr, "%s:%d: Failed to compose HTTP request\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    if (*request_size != (int)strlen(request)) {
+        (void)fprintf(stderr, "%s:%d: Request size (%d) does not match actual request length (%zu)\n", __FILE__, __LINE__, *request_size, strlen(request));
         return -1;
     }
 
@@ -198,7 +190,7 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
 
             size_t payload_len = strlen(payload);
 
-            if (chunk_size >= (long)(MAX_PAYLOAD_SIZE - (int)payload_len)) {
+            if (chunk_size >= (long)(4096 - (int)payload_len)) {
                 (void)fprintf(stderr, "%s:%d: Payload size exceeds maximum allowed size\n", __FILE__, __LINE__);
                 return -1;
             }
@@ -219,8 +211,8 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
     return 0;
 }
 
-int parse_payload(char *payload, char *fact_buffer, int fact_buffer_size, char *identifier_buffer, int identifier_buffer_size, char *source_buffer, int source_buffer_size) {
-    if (payload == NULL || fact_buffer == NULL || fact_buffer_size <= 0 || identifier_buffer == NULL || identifier_buffer_size <= 0 || source_buffer == NULL || source_buffer_size <= 0) {
+int parse_payload(char *payload, char *fact_buffer, char *identifier_buffer, char *source_buffer) {
+    if (payload == NULL || fact_buffer == NULL || identifier_buffer == NULL || source_buffer == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for parse_payload\n", __FILE__, __LINE__);
         return -1;
     }
@@ -228,11 +220,11 @@ int parse_payload(char *payload, char *fact_buffer, int fact_buffer_size, char *
     // NOTE: There is not (or rather, should not be) any kind of formatting or escaping in the payload.
 
     jsmn_parser parser;
-    jsmntok_t tokens[MAX_PAYLOAD_TOKENS];
+    jsmntok_t tokens[4096];
 
     jsmn_init(&parser);
 
-    int tok = jsmn_parse(&parser, payload, strlen(payload), tokens, MAX_PAYLOAD_TOKENS);
+    int tok = jsmn_parse(&parser, payload, strlen(payload), tokens, 4096);
 
     if (tok < 0) {
         (void)fprintf(stderr, "%s:%d: Failed to parse JSON payload: %d\n", __FILE__, __LINE__, tok);
@@ -252,30 +244,30 @@ int parse_payload(char *payload, char *fact_buffer, int fact_buffer_size, char *
     // TODO: Need to find more robust and sophisticated way to handle this,
     // probably need to implement TLS first to see the actual payload from Gemini API.
 
-    for (int i = 1; i < tok; i++) {
-        if (jsoneq(payload, &tokens[i], "fact") == 0) {
-            res = snprintf(fact_buffer, (size_t)fact_buffer_size, "%.*s", tokens[i + 1].end - tokens[i + 1].start, payload + tokens[i + 1].start);
+    for (int i = 1; i < tok - 1; i++) {
+        int max_count = tokens[i + 1].end - tokens[i + 1].start;
+        char *token_str = payload + tokens[i + 1].start;
 
-            if (res < 0 || res >= fact_buffer_size) {
-                (void)fprintf(stderr, "%s:%d: Failed to copy fact from JSON payload\n", __FILE__, __LINE__);
-                return -1;
-            }
+        res = 0;
+
+        if (max_count <= 0 || max_count >= 4096) {
+            (void)fprintf(stderr, "%s:%d: Invalid token in JSON payload\n", __FILE__, __LINE__);
+            continue;
+        }
+
+        if (jsoneq(payload, &tokens[i], "fact") == 0) {
+            res = snprintf(fact_buffer, (size_t)4096, "%.*s", max_count, token_str);
         }
         else if (jsoneq(payload, &tokens[i], "identifier") == 0) {
-            res = snprintf(identifier_buffer, (size_t)identifier_buffer_size, "%.*s", tokens[i + 1].end - tokens[i + 1].start, payload + tokens[i + 1].start);
-
-            if (res < 0 || res >= identifier_buffer_size) {
-                (void)fprintf(stderr, "%s:%d: Failed to copy identifier from JSON payload\n", __FILE__, __LINE__);
-                return -1;
-            }
+            res = snprintf(identifier_buffer, (size_t)4096, "%.*s", max_count, token_str);
         }
         else if (jsoneq(payload, &tokens[i], "source") == 0) {
-            res = snprintf(source_buffer, (size_t)source_buffer_size, "%.*s", tokens[i + 1].end - tokens[i + 1].start, payload + tokens[i + 1].start);
+            res = snprintf(source_buffer, (size_t)4096, "%.*s", max_count, token_str);
+        }
 
-            if (res < 0 || res >= source_buffer_size) {
-                (void)fprintf(stderr, "%s:%d: Failed to copy source URL from JSON payload\n", __FILE__, __LINE__);
-                return -1;
-            }
+        if (res < 0 || res >= 4096) {
+            (void)fprintf(stderr, "%s:%d: Failed to copy value from JSON payload\n", __FILE__, __LINE__);
+            return -1;
         }
     }
 
@@ -309,124 +301,34 @@ int verify_end_of_data(const char *current_pos, const char *line_break, const ch
     return 0;
 }
 
-/**
- * @brief Composes the hostname for the HTTP request.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[out] hostname Pointer to a char array where the hostname will be stored.
- * @param[in] address Pointer to a char array containing the server address.
- * @param[in] port Pointer to a char array containing the server port.
- *
- * @return 0 on success, -1 on error.
- */
-static int compose_hostname(char *hostname, const char *address, const char *port) {
-    assert(hostname != NULL);
-    assert(address != NULL);
-    assert(port != NULL);
-
-    int hostname_size = snprintf(NULL, 0, "%s:%s", address, port);
-
-    if (hostname_size < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to calculate hostname size\n", __FILE__, __LINE__);
-        return -1;
-    }
-    else if (hostname_size >= MAX_HOSTNAME_SIZE) {
-        (void)fprintf(stderr, "%s:%d: Hostname size exceeds maximum allowed size\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    if (snprintf(hostname, (size_t)(hostname_size + 1), "%s:%s", address, port) < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to compose hostname\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    assert(hostname != NULL);
-    assert(strlen(hostname) == (strlen(address) + strlen(port) + 1));
-
-    return 0;
-}
-
-/**
- * @brief Composes the user prompt for the HTTP request.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[out] user_prompt Pointer to a char array where the user prompt will be stored.
- * @param[in] subject Pointer to a char array containing the subject for the fact.
- *
- * @return 0 on success, -1 on error.
- */
-static int compose_user_prompt(char *user_prompt, const char *subject) {
-    assert(user_prompt != NULL);
-    assert(subject != NULL);
-
-    int user_prompt_size = snprintf(NULL, 0, USER_PROMPT_TEMPLATE, subject);
-
-    if (user_prompt_size < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to calculate user prompt size\n", __FILE__, __LINE__);
-        return -1;
-    }
-    else if (user_prompt_size >= MAX_USER_PROMPT_SIZE) {
-        (void)fprintf(stderr, "%s:%d: User prompt size exceeds maximum allowed size\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    if (snprintf(user_prompt, (size_t)(user_prompt_size + 1), USER_PROMPT_TEMPLATE, subject) < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to compose user prompt\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    assert(user_prompt != NULL);
-
-    return 0;
-}
-
-/**
- * @brief Composes the payload for the HTTP request.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[out] payload Pointer to a char array where the payload will be stored.
- * @param[out] payload_size Pointer to an integer where the size of the payload will be stored.
- * @param[in] user_prompt Pointer to a char array containing the user prompt.
- *
- * @return 0 on success, -1 on error.
- */
-static int compose_payload(char *payload, int *payload_size, const char *user_prompt) {
+/** */
+static int compose_payload(char *payload, const char *user_prompt) {
     assert(payload != NULL);
     assert(user_prompt != NULL);
 
-    *payload_size = snprintf(NULL, 0, PAYLOAD_TEMPLATE, SYSTEM_INSTRUCTION_TEMPLATE, user_prompt);
+    int payload_size = snprintf(NULL, 0, PAYLOAD_TEMPLATE, SYSTEM_INSTRUCTION_TEMPLATE, user_prompt);
 
-    if (*payload_size < 0) {
+    if (payload_size < 0) {
         (void)fprintf(stderr, "%s:%d: Failed to calculate payload size\n", __FILE__, __LINE__);
         return -1;
     }
-    else if (*payload_size >= MAX_PAYLOAD_SIZE) {
+    else if (payload_size >= 4096) {
         (void)fprintf(stderr, "%s:%d: Payload size exceeds maximum allowed size\n", __FILE__, __LINE__);
         return -1;
     }
 
-    if (snprintf(payload, (size_t)(*payload_size + 1), PAYLOAD_TEMPLATE, SYSTEM_INSTRUCTION_TEMPLATE, user_prompt) < 0) {
+    if (snprintf(payload, (size_t)4096, PAYLOAD_TEMPLATE, SYSTEM_INSTRUCTION_TEMPLATE, user_prompt) < 0) {
         (void)fprintf(stderr, "%s:%d: Failed to compose payload\n", __FILE__, __LINE__);
         return -1;
     }
 
     assert(payload != NULL);
-    assert(*payload_size == (int)strlen(payload));
+    assert(payload_size == (int)strlen(payload));
 
     return 0;
 }
 
-/**
- * @brief Validates the HTTP header line.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in] header_line Pointer to a char array containing the HTTP header line.
- * @param[in,out] status_line_accepted Pointer to a boolean indicating if the status line has been accepted.
- * @param[in,out] is_json_response Pointer to a boolean indicating if the response is in JSON format.
- * @param[in,out] is_chunked Pointer to a boolean indicating if the response uses chunked transfer encoding.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked) {
     assert(header_line != NULL);
 
@@ -498,14 +400,7 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
     return 0;
 }
 
-/**
- * @brief Validates the HTTP status line.
- * If error occurs, an error message is printed to stderr.
- *
- * @param[in] header_line Pointer to a char array containing the HTTP status line.
- *
- * @return 0 on success, -1 on error.
- */
+/** */
 static int validate_status_line(const char *header_line) {
     assert(header_line != NULL);
 
@@ -539,15 +434,7 @@ static int validate_status_line(const char *header_line) {
     return 0;
 }
 
-/**
- * @brief Compares a JSON token with a string.
- *
- * @param[in] json Pointer to the JSON string.
- * @param[in] tok Pointer to the JSON token.
- * @param[in] s Pointer to the string to compare with the JSON token.
- *
- * @return 0 if the token matches the string, -1 otherwise.
- */
+/** */
 static int jsoneq(const char *json, jsmntok_t *tok, const char *s) {
     if (tok->type == JSMN_STRING && (int)strlen(s) == (tok->end - tok->start) && strncmp(json + tok->start, s, (size_t)(tok->end - tok->start)) == 0) {
         return 0;
