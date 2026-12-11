@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <jsmn.h>
+
 #include "tcp_client.h"
 
 #define MAX_HOSTNAME_SIZE 128
@@ -199,7 +201,7 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
             }
 
             (void)memcpy((payload + payload_len), chunk_data_start, (size_t)chunk_size);
-            payload_len += chunk_size;
+            payload_len += (size_t)chunk_size;
             payload[payload_len] = '\0';
 
             (*current_pos)[(size_t)chunk_size] = '\r';

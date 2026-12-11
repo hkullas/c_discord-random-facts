@@ -13,6 +13,8 @@ add_executable(${PROJECT_NAME}
 )
 
 target_include_directories(${PROJECT_NAME}
+    SYSTEM PRIVATE
+        libs/jsmn/inc
     PRIVATE
         inc
 )
@@ -20,4 +22,42 @@ target_include_directories(${PROJECT_NAME}
 target_link_libraries(${PROJECT_NAME}
     PRIVATE
         ws2_32
+)
+
+target_compile_options(discord-randomfacts PRIVATE
+    -fdiagnostics-text-art-charset=ascii
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+    -Wformat=2
+    -Wmisleading-indentation
+    -Wconversion
+    -Wshadow
+    -Wstrict-prototypes
+    -Wmissing-prototypes
+    -Wcast-qual
+    -Wswitch-enum
+    -Wundef
+    -Wformat-overflow=2
+    # -Wvla
+    # -Wformat-truncation=2
+    # -fanalyzer
+)
+
+find_program(CPPCHECK_EXECUTABLE NAMES cppcheck REQUIRED)
+
+add_custom_target(static_analysis ALL
+    COMMAND ${CPPCHECK_EXECUTABLE}
+        -I${CMAKE_CURRENT_SOURCE_DIR}/inc
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        --inconclusive
+        --check-level=exhaustive
+        --std=c17
+        --platform=win64
+        --library=windows
+        --error-exitcode=1
+        --enable=warning,performance,portability
+        # --enable=all
+    VERBATIM
 )
