@@ -1,5 +1,5 @@
 /**
- * @file http_client.h
+ * @file http_client.c
  */
 
 #include "http_client.h"
@@ -154,7 +154,7 @@ int parse_headers(char **current_pos, const char *line_break, bool *is_json_resp
 }
 
 int parse_chunks(char **current_pos, const char *line_break, const char *zero_chunk, bool *missing_data, const char *received_end, char *payload) {
-    if (current_pos == NULL || line_break == NULL || zero_chunk == NULL || missing_data == NULL || received_end == NULL) {
+    if (current_pos == NULL || line_break == NULL || zero_chunk == NULL || missing_data == NULL || received_end == NULL || payload == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for parse_chunks\n", __FILE__, __LINE__);
         return -1;
     }
@@ -191,7 +191,16 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
             *current_pos = size_line_end + strlen(line_break);
             (*current_pos)[(size_t)chunk_size] = '\0';
 
-            (void)snprintf(payload, MAX_PAYLOAD_SIZE, "%s%s", payload, *current_pos);
+            size_t payload_len = strlen(payload);
+
+            if (chunk_size >= (long)(MAX_PAYLOAD_SIZE - (int)payload_len)) {
+                (void)fprintf(stderr, "%s:%d: Payload size exceeds maximum allowed size\n", __FILE__, __LINE__);
+                return -1;
+            }
+
+            (void)memcpy((payload + payload_len), chunk_data_start, (size_t)chunk_size);
+            payload_len += chunk_size;
+            payload[payload_len] = '\0';
 
             (*current_pos)[(size_t)chunk_size] = '\r';
             *current_pos += (size_t)chunk_size + strlen(line_break);
@@ -388,6 +397,7 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
 
     // NOTE: "In HTTP/1.X, a header is a case-insensitive name followed by a colon, then optional whitespace which will be ignored,  [...]"
     // TODO: Implement a ASCII case-insensitive comparison helper.
+    // TODO: Also, whitespace is optional after colon.
 
     if (strchr(header_line, ':') == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid header line: %s\n", __FILE__, __LINE__, header_line);
