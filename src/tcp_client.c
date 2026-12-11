@@ -201,7 +201,10 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, int fact_buff
         }
     }
 
-    (void)parse_payload(payload, fact_buffer, fact_buffer_size, identifier_buffer, identifier_buffer_size, source_buffer, source_buffer_size);
+    if (parse_payload(payload, fact_buffer, fact_buffer_size, identifier_buffer, identifier_buffer_size, source_buffer, source_buffer_size) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to parse HTTP payload\n", __FILE__, __LINE__);
+        return -1;
+    }
 
     return 0;
 }
@@ -357,7 +360,7 @@ static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx) {
  * If error occurs, an error message is printed to stderr.
  *
  * @param[in] current_addr Pointer to a struct addrinfo containing the address information.
- * @param[in,out] socket_ctx Pointer to a SOCKET that will be used to connect to the server.
+ * @param[in] socket_ctx Pointer to a SOCKET that will be used to connect to the server.
  *
  * @return 0 on success, -1 on error.
  */
@@ -383,7 +386,7 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
  * @brief Sets socket options for the specified TCP client.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in,out] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
+ * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
  *
  * @return 0 on success, -1 on error.
  */

@@ -21,10 +21,10 @@
  * @brief Structure representing a TCP client.
  */
 typedef struct tcp_client {
-    const char *address; /*< Address of the server */
-    const char *port; /*< Port number of the server */
-    SOCKET socket; /*< Socket descriptor */
-    bool is_connected; /*< Flag indicating whether the socket is connected */
+    const char *address; /**< Server address. */
+    const char *port; /**< Server port. */
+    SOCKET socket; /**< Winsock socket handle. */
+    bool is_connected; /**< Whether the cliens is connected. */
 } tcp_client_t;
 
 /**
@@ -55,7 +55,7 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
  *
  * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
  * @param[out] fact_buffer Pointer to a char array where the received fact will be stored
- * * @param[in] fact_buffer_size Size of the fact_buffer in bytes.
+ * @param[in] fact_buffer_size Size of the fact_buffer in bytes.
  * @param[out] identifier_buffer Pointer to a char array where the received identifier will be stored
  * @param[in] identifier_buffer_size Size of the identifier_buffer in bytes.
  * @param[out] source_buffer Pointer to a char array where the received source will be stored

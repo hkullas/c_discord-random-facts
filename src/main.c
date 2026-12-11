@@ -15,9 +15,6 @@ static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_cl
  * @brief Entry point of the application.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in] argc Number of command-line arguments.
- * @param[in] argv Array of command-line argument strings.
- *
  * @return EXIT_SUCCESS on success, EXIT_FAILURE on error.
  */
 int main(void) {
@@ -59,9 +56,9 @@ int main(void) {
 
     // Receive data
 
-    char fact_buffer[MAX_FACT_SIZE];
-    char identifier_buffer[MAX_IDENTIFIER_SIZE];
-    char source_buffer[MAX_SOURCE_SIZE];
+    char fact_buffer[MAX_FACT_SIZE] = {0};
+    char identifier_buffer[MAX_IDENTIFIER_SIZE] = {0};
+    char source_buffer[MAX_SOURCE_SIZE] = {0};
 
     if (receive_data(&tcp_client, fact_buffer, (int)sizeof(fact_buffer), identifier_buffer, (int)sizeof(identifier_buffer), source_buffer, (int)sizeof(source_buffer)) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to receive data\n", __FILE__, __LINE__);
@@ -85,7 +82,7 @@ int main(void) {
  * @brief Cleans up resources used by the application.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in] api_key Pointer to a char array containing the API key.
+ * @param[in,out] api_key Pointer to a char array containing the API key.
  * @param[in] api_key_size Size of the API key in bytes.
  * @param[in] tcp_client Pointer to a tcp_client_t structure representing the TCP connection.
  *

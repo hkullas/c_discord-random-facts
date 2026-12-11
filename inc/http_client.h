@@ -32,8 +32,8 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
  *
  * @param[in,out] current_pos Pointer to a pointer to the current position in the received data buffer.
  * @param[in] line_break Pointer to a char array containing the line break sequence.
- * @param[out] is_json_response Pointer to a boolean indicating whether the response is in JSON format.
- * @param[out] is_chunked Pointer to a boolean indicating whether the response uses chunked transfer encoding.
+ * @param[in,out] is_json_response Pointer to a boolean indicating whether the response is in JSON format.
+ * @param[in,out] is_chunked Pointer to a boolean indicating whether the response uses chunked transfer encoding.
  *
  * @return 0 on success, -1 on error.
  */
@@ -64,7 +64,7 @@ int parse_payload(char *payload, char *fact_buffer, int fact_buffer_size, char *
  * @param[in] zero_chunk Pointer to a char array containing the zero chunk sequence.
  * @param[in,out] missing_data Pointer to a boolean indicating whether more data is expected.
  * @param[in] received_end Pointer to the end of the received data buffer.
- * @param[out] payload Pointer to a char array where the parsed payload will be stored.
+ * @param[in,out] payload Pointer to a char array where the parsed payload will be stored.
  *
  * @return 0 on success, -1 on error.
  */

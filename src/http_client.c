@@ -220,7 +220,7 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
 }
 
 int parse_payload(char *payload, char *fact_buffer, int fact_buffer_size, char *identifier_buffer, int identifier_buffer_size, char *source_buffer, int source_buffer_size) {
-    if (payload == NULL) {
+    if (payload == NULL || fact_buffer == NULL || fact_buffer_size <= 0 || identifier_buffer == NULL || identifier_buffer_size <= 0 || source_buffer == NULL || source_buffer_size <= 0) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for parse_payload\n", __FILE__, __LINE__);
         return -1;
     }
@@ -248,6 +248,9 @@ int parse_payload(char *payload, char *fact_buffer, int fact_buffer_size, char *
     }
 
     int res = 0;
+
+    // TODO: Need to find more robust and sophisticated way to handle this,
+    // probably need to implement TLS first to see the actual payload from Gemini API.
 
     for (int i = 1; i < tok; i++) {
         if (jsoneq(payload, &tokens[i], "fact") == 0) {
@@ -310,7 +313,7 @@ int verify_end_of_data(const char *current_pos, const char *line_break, const ch
  * @brief Composes the hostname for the HTTP request.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in,out] hostname Pointer to a char array where the hostname will be stored.
+ * @param[out] hostname Pointer to a char array where the hostname will be stored.
  * @param[in] address Pointer to a char array containing the server address.
  * @param[in] port Pointer to a char array containing the server port.
  *
@@ -347,7 +350,7 @@ static int compose_hostname(char *hostname, const char *address, const char *por
  * @brief Composes the user prompt for the HTTP request.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in,out] user_prompt Pointer to a char array where the user prompt will be stored.
+ * @param[out] user_prompt Pointer to a char array where the user prompt will be stored.
  * @param[in] subject Pointer to a char array containing the subject for the fact.
  *
  * @return 0 on success, -1 on error.
@@ -381,8 +384,8 @@ static int compose_user_prompt(char *user_prompt, const char *subject) {
  * @brief Composes the payload for the HTTP request.
  * If error occurs, an error message is printed to stderr.
  *
- * @param[in,out] payload Pointer to a char array where the payload will be stored.
- * @param[in,out] payload_size Pointer to an integer where the size of the payload will be stored.
+ * @param[out] payload Pointer to a char array where the payload will be stored.
+ * @param[out] payload_size Pointer to an integer where the size of the payload will be stored.
  * @param[in] user_prompt Pointer to a char array containing the user prompt.
  *
  * @return 0 on success, -1 on error.
@@ -538,7 +541,6 @@ static int validate_status_line(const char *header_line) {
 
 /**
  * @brief Compares a JSON token with a string.
- * If error occurs, an error message is printed to stderr.
  *
  * @param[in] json Pointer to the JSON string.
  * @param[in] tok Pointer to the JSON token.
