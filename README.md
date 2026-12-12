@@ -16,6 +16,8 @@ The three main purposes of this project are:
 
 ## Standards
 
+> Only repository-maintained source codes are reviewed per these standards.
+
 Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is used as a coding guideline:
 
 1. Return values must be checked and handled appropriately
@@ -27,8 +29,6 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 7. Simple control flow
 8. Avoid excessive nesting
 9. Data objects must be declared in the smallest possible scope
-
-> Only repository-maintained source codes are reviewed per these standards.
 
 ## Research
 
