@@ -2,17 +2,17 @@
 
 ## Scope
 
-- Review only repository-maintained code changes presented by `git diff` (excluding, for example, `*.md` files).
+- Review only repository-maintained code changes presented by git diff (excluding, for example, *.md files).
 - If the user explicitly specifies a repository, one or more files, a commit ID, or a commit range, restrict the review to the specified scope.
 - If multiple scope restrictions are provided, apply all of them.
 - Exclude third-party, vendored, and automatically generated code.
-- Use the `git diff` as the sole source of code for the review.
-- Review only the changes and context lines included in the `git diff`.
+- Use the git diff as the sole source of code for the review.
+- Review only the changes and context lines included in the git diff.
 - If the scope is ambiguous, ask for clarification before proceeding.
 
-> Do **not** open, read, search, or inspect any other files, including files referenced by the `git diff`.
+> Do **not** open, read, search, or inspect any other files, including files referenced by the git diff.
 
-> Do **not** follow function calls, imports, includes, declarations, definitions, or dependencies beyond the `git diff`.
+> Do **not** follow function calls, imports, includes, declarations, definitions, or dependencies beyond the git diff.
 
 > Do **not** expand the review scope under any circumstances.
 
@@ -72,9 +72,9 @@ Apply the review criteria according to the programming language, runtime, and fr
 
 The listed criteria are not exhaustive. Report any other objectively identifiable defects affecting security, correctness, reliability, or stability within the defined review scope.
 
-Report only clearly identifiable performance issues and optimization opportunities that can be justified directly from the `git diff`.
+Report only clearly identifiable performance issues and optimization opportunities that can be justified directly from the git diff.
 
-Ignore speculative performance concerns, micro-optimizations, and cases requiring profiling, benchmarking, or information outside the `git diff`.
+Ignore speculative performance concerns, micro-optimizations, and cases requiring profiling, benchmarking, or information outside the git diff.
 
 > Do **not** classify such performance-related cases as INCONCLUSIVE.
 
@@ -90,13 +90,13 @@ Classify each identified issue as one of the following:
 - **FINDING**: A confirmed issue that should be addressed but is not critical.
 - **INCONCLUSIVE**: A potential issue that cannot be confirmed within the review scope or depends on external conditions.
 
-If an identified issue cannot be verified from the `git diff` alone, classify it as **INCONCLUSIVE**, except for performance-related cases as specified in the Review Criteria.
+If an identified issue cannot be verified from the git diff alone, classify it as **INCONCLUSIVE**, except for performance-related cases as specified in the Review Criteria.
 
 > Do **not** make assumptions.
 
 ## Report
 
-Write the review results to `.reviews/COMMIT_REPORT.md`.
+Write the review results to .reviews/COMMIT_REPORT.md.
 
 If the report file already exists, overwrite its entire contents.
 
@@ -116,9 +116,9 @@ Use exactly the following template:
 **Recommendation**:
 ```
 
-Include the _"Commit Report"_ heading, and _"Repository"_, _"Date and time"_ and _"Reviewed files"_ information only once.
+Include the **"Commit Report"** heading, and **"Repository"**, **"Date and time"** and **"Reviewed files"** information only once.
 
-Repeat the fields from _"Classification"_ to _"Recommendation"_ for each identified issue, separated by a single empty line.
+Repeat the fields from **"Classification"** to **"Recommendation"** for each identified issue, separated by a single empty line.
 
 Place each field on its own line. End every field line with exactly two trailing spaces to enforce Markdown hard line breaks.
 
@@ -126,7 +126,7 @@ Replace the empty field values with the corresponding review results.
 
 Use the actual file path and line number for Location.
 
-If no issues are identified, retain the _"Commit Report"_ heading, and _"Repository"_, _"Date and time"_ and _"Reviewed files"_ information, omit the issue fields, and write _"No issues found."_
+If no issues are identified, retain the **"Commit Report"** heading, and **"Repository"**, **"Date and time"** and **"Reviewed files"** information, omit the issue fields, and write **"No issues found."**
 
 > Do **not** include the enclosing code fences in the report.
 

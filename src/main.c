@@ -10,8 +10,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <winsock2.h>
+
 #include "file_handler.h"
 #include "tcp_client.h"
+#include "http_client.h"
 
 static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_client);
 
@@ -44,9 +47,9 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
-    char fact_buffer[4096] = {0};
-    char identifier_buffer[4096] = {0};
-    char source_buffer[4096] = {0};
+    char fact_buffer[MAX_FACT_SIZE] = {0};
+    char identifier_buffer[MAX_IDENTIFIER_SIZE] = {0};
+    char source_buffer[MAX_SOURCE_SIZE] = {0};
 
     if (receive_data(&tcp_client, fact_buffer, identifier_buffer, source_buffer) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to receive data\n", __FILE__, __LINE__);

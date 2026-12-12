@@ -9,13 +9,13 @@
 #include <stdio.h>
 #include <string.h>
 
-#define API_KEY_FILE ".secrets/api_key.txt"
-
 int read_api_key(char *api_key, size_t size) {
     if (api_key == NULL || size <= 1U || size > INT_MAX) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for read_api_key\n", __FILE__, __LINE__);
         return -1;
     }
+
+    // TODO: Maybe divide into smaller functions to avoid deep nesting and improve readability?
 
     FILE *file = NULL;
 

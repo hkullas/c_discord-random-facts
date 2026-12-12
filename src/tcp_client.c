@@ -7,8 +7,11 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
-
 #include <string.h>
+
+#include <minwinbase.h>
+#include <minwindef.h>
+#include <winerror.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
@@ -70,15 +73,15 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
         return -1;
     }
 
-    char request[4096] = {0};
-    int request_size = 0;
+    char request[MAX_REQUEST_SIZE] = {0};
+    int request_capacity = (int)sizeof(request);
 
-    if (compose_http_request(tcp_client, api_key, subject, request, &request_size) != 0) {
+    if (compose_http_request(tcp_client, api_key, subject, request, &request_capacity) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to create HTTP request\n", __FILE__, __LINE__);
         return -1;
     }
 
-    if (send_message(tcp_client, request, request_size) != 0) {
+    if (send_message(tcp_client, request, request_capacity) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to send message\n", __FILE__, __LINE__);
         return -1;
     }
@@ -96,8 +99,10 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
         return -1;
     }
 
-    char recv_buffer[4096] = {0};
-    int recv_buffer_size = 4096;
+    // TODO: Maybe divide into smaller functions to avoid deep nesting and improve readability?
+
+    char recv_buffer[MAX_RECEIVE_SIZE] = {0};
+    int recv_buffer_size = (int)sizeof(recv_buffer);
 
     int received_bytes = 0;
 
@@ -113,7 +118,7 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
     char line_break[] = "\r\n";
     char zero_chunk[] = "0\r\n";
 
-    char payload[4096] = {0};
+    char payload[MAX_RECV_PAYLOAD_SIZE] = {0};
 
     while (received_bytes < recv_buffer_size) {
         if (recv_buffer_size - received_bytes == 1) {
@@ -237,10 +242,9 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
 
 /** */
 static int initialize_winsock(void) {
-    WSADATA wsaData;
-    int res = WSAStartup(MAKEWORD(2, 2), &wsaData);
+    WSADATA wsa_data;
 
-    if (res != 0) {
+    if (WSAStartup(MAKEWORD(2, 2), &wsa_data) != 0) {
         (void)fprintf(stderr, "%s:%d: WSAStartup failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
         return -1;
     }

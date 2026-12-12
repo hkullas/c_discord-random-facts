@@ -7,6 +7,7 @@
 
 #include <stddef.h>
 
+#define API_KEY_FILE ".secrets/api_key.txt"
 #define API_KEY_SIZE 128U
 
 /** */

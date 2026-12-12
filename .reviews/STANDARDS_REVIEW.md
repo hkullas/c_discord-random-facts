@@ -2,7 +2,7 @@
 
 ## Scope
 
-- Review only repository-maintained code files (e.g. `*.md` files are excluded).
+- Review only repository-maintained code files (e.g. *.md files are excluded).
 - Exclude third-party, vendored, and automatically generated code.
 
 > Do **not** open, read, search, or inspect any other files.
@@ -27,13 +27,13 @@
 
 ## Report
 
-Write the review results to `.reviews/STANDARDS_REPORT.md`.
+Write the review results to .reviews/STANDARDS_REPORT.md.
 
 If the report file already exists, overwrite its entire contents.
 
 Use exactly the following template:
 
-```text
+text
 # Standards Report
 
 **Repository**:
@@ -44,17 +44,17 @@ Use exactly the following template:
 **Location**:
 **Issue**:
 **Improvements**:
-```
 
-Include the _"Standards Report"_ heading, and _"Repository"_, _"Date and time"_ and _"Reviewed files"_ information only once.
 
-Repeat the fields from _"Coding standard"_ to _"Improvements"_ for each identified issue, separated by a single empty line.
+Include the **"Standards Report"** heading, and **"Repository"**, **"Date and time"** and **"Reviewed files"** information only once.
+
+Repeat the fields from **"Coding standard"** to **"Improvements"** for each identified issue, separated by a single empty line.
 
 Place each field on its own line. End every field line with exactly two trailing spaces to enforce Markdown hard line breaks.
 
 Replace the empty field values with the corresponding review results.
 
-If no issues are identified, retain the _"Standards Report"_ heading, and _"Repository"_, _"Date and time"_ and _"Reviewed files"_ information, omit the issue fields, and write _"No issues found."_
+If no issues are identified, retain the **"Standards Report"** heading, and **"Repository"**, **"Date and time"** and **"Reviewed files"** information, omit the issue fields, and write **"No issues found."**
 
 > Do **not** include the enclosing code fences in the report.
 

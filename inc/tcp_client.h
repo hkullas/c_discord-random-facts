@@ -8,6 +8,9 @@
 #define DEFAULT_ADDRESS "127.0.0.1"
 #define DEFAULT_PORT "8000"
 
+#define MAX_RECEIVE_SIZE 2048U
+#define MAX_RECV_PAYLOAD_SIZE 1024U
+
 #include <stdbool.h>
 
 #include <winsock2.h>

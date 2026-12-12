@@ -5,7 +5,9 @@
 #include "http_client.h"
 
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <jsmn.h>
@@ -60,8 +62,6 @@ static const char SYSTEM_INSTRUCTION_TEMPLATE[] =
 
 static const char USER_PROMPT_TEMPLATE[] = "Generate a fact about the following subject: %s";
 
-static int compose_payload(char *payload, const char *user_prompt);
-
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked);
 static int validate_status_line(const char *header_line);
 
@@ -73,49 +73,41 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         return -1;
     }
 
-    char hostname[4096] = {0};
+    char hostname[MAX_HOSTNAME_SIZE] = {0};
+    size_t hostname_size = sizeof(hostname);
+    int hostname_res = snprintf(hostname, hostname_size, "%s:%s", tcp_client->address, tcp_client->port);
 
-    if (snprintf(hostname, (size_t)4096, "%s:%s", tcp_client->address, tcp_client->port) < 0) {
+    if (hostname_res < 0 || hostname_res >= (int)hostname_size) {
         (void)fprintf(stderr, "%s:%d: Failed to compose hostname\n", __FILE__, __LINE__);
         return -1;
     }
 
-    char user_prompt[4096] = {0};
+    char user_prompt[MAX_USER_PROMPT_SIZE] = {0};
+    size_t user_prompt_size = sizeof(user_prompt);
+    int user_prompt_res = snprintf(user_prompt, user_prompt_size, USER_PROMPT_TEMPLATE, subject);
 
-    if (snprintf(user_prompt, (size_t)4096, USER_PROMPT_TEMPLATE, subject) < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to compose user prompt\n", __FILE__, __LINE__);
+    if (user_prompt_res < 0 || user_prompt_res >= (int)user_prompt_size) {
+        (void)fprintf(stderr, "%s:%d: Failed to compose user_prompt\n", __FILE__, __LINE__);
         return -1;
     }
 
-    char payload[4096] = {0};
+    char payload[MAX_REQ_PAYLOAD_SIZE] = {0};
+    size_t payload_size = sizeof(payload);
+    int payload_res = snprintf(payload, payload_size, PAYLOAD_TEMPLATE, SYSTEM_INSTRUCTION_TEMPLATE, user_prompt);
 
-    if (compose_payload(payload, user_prompt) != 0) {
+    if (payload_res < 0 || payload_res >= (int)payload_size) {
         (void)fprintf(stderr, "%s:%d: Failed to compose payload\n", __FILE__, __LINE__);
         return -1;
     }
 
-    int payload_size = snprintf(NULL, 0, "%s", payload);
+    int request_res = snprintf(request, MAX_REQUEST_SIZE, POST_REQUEST_TEMPLATE, hostname, api_key, (int)strlen(payload), payload);
 
-    *request_size = snprintf(NULL, 0, POST_REQUEST_TEMPLATE, hostname, api_key, payload_size, payload);
-
-    if (*request_size < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to calculate request size\n", __FILE__, __LINE__);
-        return -1;
-    }
-    else if (*request_size >= 4096) {
-        (void)fprintf(stderr, "%s:%d: Request size exceeds buffer size\n", __FILE__, __LINE__);
+    if (request_res < 0 || request_res >= (int)MAX_REQUEST_SIZE) {
+        (void)fprintf(stderr, "%s:%d: Failed to compose request\n", __FILE__, __LINE__);
         return -1;
     }
 
-    if (snprintf(request, (size_t)4096, POST_REQUEST_TEMPLATE, hostname, api_key, payload_size, payload) < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to compose HTTP request\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    if (*request_size != (int)strlen(request)) {
-        (void)fprintf(stderr, "%s:%d: Request size (%d) does not match actual request length (%zu)\n", __FILE__, __LINE__, *request_size, strlen(request));
-        return -1;
-    }
+    *request_size = request_res;
 
     return 0;
 }
@@ -170,7 +162,14 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
         char *end;
         long chunk_size = strtol(*current_pos, &end, 16);
 
-        if (end == *current_pos || *end != '\0' || errno == ERANGE || chunk_size < 0) {
+        if (chunk_size < 0) {
+            (void)fprintf(stderr, "%s:%d: Invalid chunk size: %s\n", __FILE__, __LINE__, *current_pos);
+            return -1;
+        }
+
+        size_t chunk_len = (size_t)chunk_size;
+
+        if (end == *current_pos || *end != '\0' || errno == ERANGE) {
             (void)fprintf(stderr, "%s:%d: Invalid chunk size: %s\n", __FILE__, __LINE__, *current_pos);
             return -1;
         }
@@ -180,27 +179,27 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
         char *chunk_data_start = size_line_end + strlen(line_break);
         size_t available_data = (size_t)(received_end - chunk_data_start);
 
-        if (available_data < (size_t)chunk_size + (size_t)strlen(line_break)) {
+        if (available_data < chunk_len + (size_t)strlen(line_break)) {
             *missing_data = true;
             break;
         }
-        else if (strncmp((size_line_end + strlen(line_break) + (size_t)chunk_size), line_break, strlen(line_break)) == 0) {
+        else if (strncmp((size_line_end + strlen(line_break) + chunk_len), line_break, strlen(line_break)) == 0) {
             *current_pos = size_line_end + strlen(line_break);
-            (*current_pos)[(size_t)chunk_size] = '\0';
+            (*current_pos)[chunk_len] = '\0';
 
             size_t payload_len = strlen(payload);
 
-            if (chunk_size >= (long)(4096 - (int)payload_len)) {
+            if (chunk_len >= (MAX_REQ_PAYLOAD_SIZE - payload_len)) {
                 (void)fprintf(stderr, "%s:%d: Payload size exceeds maximum allowed size\n", __FILE__, __LINE__);
                 return -1;
             }
 
-            (void)memcpy((payload + payload_len), chunk_data_start, (size_t)chunk_size);
-            payload_len += (size_t)chunk_size;
+            (void)memcpy((payload + payload_len), chunk_data_start, chunk_len);
+            payload_len += chunk_len;
             payload[payload_len] = '\0';
 
-            (*current_pos)[(size_t)chunk_size] = '\r';
-            *current_pos += (size_t)chunk_size + strlen(line_break);
+            (*current_pos)[chunk_len] = '\r';
+            *current_pos += chunk_len + strlen(line_break);
         }
         else {
             (void)fprintf(stderr, "%s:%d: Expected CRLF after chunk data but did not find it\n", __FILE__, __LINE__);
@@ -220,11 +219,11 @@ int parse_payload(char *payload, char *fact_buffer, char *identifier_buffer, cha
     // NOTE: There is not (or rather, should not be) any kind of formatting or escaping in the payload.
 
     jsmn_parser parser;
-    jsmntok_t tokens[4096];
+    jsmntok_t tokens[MAX_JSON_TOKENS];
 
     jsmn_init(&parser);
 
-    int tok = jsmn_parse(&parser, payload, strlen(payload), tokens, 4096);
+    int tok = jsmn_parse(&parser, payload, strlen(payload), tokens, MAX_JSON_TOKENS);
 
     if (tok < 0) {
         (void)fprintf(stderr, "%s:%d: Failed to parse JSON payload: %d\n", __FILE__, __LINE__, tok);
@@ -241,31 +240,48 @@ int parse_payload(char *payload, char *fact_buffer, char *identifier_buffer, cha
 
     int res = 0;
 
-    // TODO: Need to find more robust and sophisticated way to handle this,
-    // probably need to implement TLS first to see the actual payload from Gemini API.
+    // TODO: Maybe need to find more robust and sophisticated way to handle this?
+    // Need to implement TLS/BearSSL first to make sure this is working properly for this use case.
+
+    // TODO: Also, maybe need to move the for loop into a helper function to avoid deep nesting and improve readability?
 
     for (int i = 1; i < tok - 1; i++) {
-        int max_count = tokens[i + 1].end - tokens[i + 1].start;
+        int token_size = tokens[i + 1].end - tokens[i + 1].start;
         char *token_str = payload + tokens[i + 1].start;
 
         res = 0;
 
-        if (max_count <= 0 || max_count >= 4096) {
+        if (token_size <= 0) {
             (void)fprintf(stderr, "%s:%d: Invalid token in JSON payload\n", __FILE__, __LINE__);
             continue;
         }
 
         if (jsoneq(payload, &tokens[i], "fact") == 0) {
-            res = snprintf(fact_buffer, (size_t)4096, "%.*s", max_count, token_str);
+            if (token_size >= (int)MAX_FACT_SIZE) {
+                (void)fprintf(stderr, "%s:%d: Fact exceeds maximum length of %d characters\n", __FILE__, __LINE__, (int)(MAX_FACT_SIZE - 1));
+                return -1;
+            }
+
+            res = snprintf(fact_buffer, MAX_FACT_SIZE, "%.*s", token_size, token_str);
         }
         else if (jsoneq(payload, &tokens[i], "identifier") == 0) {
-            res = snprintf(identifier_buffer, (size_t)4096, "%.*s", max_count, token_str);
+            if (token_size >= (int)MAX_IDENTIFIER_SIZE) {
+                (void)fprintf(stderr, "%s:%d: Identifier exceeds maximum length of %d characters\n", __FILE__, __LINE__, (int)(MAX_IDENTIFIER_SIZE - 1));
+                return -1;
+            }
+
+            res = snprintf(identifier_buffer, MAX_IDENTIFIER_SIZE, "%.*s", token_size, token_str);
         }
         else if (jsoneq(payload, &tokens[i], "source") == 0) {
-            res = snprintf(source_buffer, (size_t)4096, "%.*s", max_count, token_str);
+            if (token_size >= (int)MAX_SOURCE_SIZE) {
+                (void)fprintf(stderr, "%s:%d: Source exceeds maximum length of %d characters\n", __FILE__, __LINE__, (int)(MAX_SOURCE_SIZE - 1));
+                return -1;
+            }
+
+            res = snprintf(source_buffer, MAX_SOURCE_SIZE, "%.*s", token_size, token_str);
         }
 
-        if (res < 0 || res >= 4096) {
+        if (res < 0 || res >= (int)MAX_TOKEN_SIZE) {
             (void)fprintf(stderr, "%s:%d: Failed to copy value from JSON payload\n", __FILE__, __LINE__);
             return -1;
         }
@@ -291,39 +307,13 @@ int verify_end_of_data(const char *current_pos, const char *line_break, const ch
         *missing_data = true;
     }
     else if (strncmp((current_pos + strlen(zero_chunk)), line_break, strlen(line_break)) == 0) {
-        // (void)printf("End of payload\n");
+        // NOTE: We could return 0 here,
+        // but for consistency with the rest of the code base, do nothing instead and return at the end.
     }
     else {
         (void)fprintf(stderr, "%s:%d: Expected end of payload but did not find it\n", __FILE__, __LINE__);
         return -1;
     }
-
-    return 0;
-}
-
-/** */
-static int compose_payload(char *payload, const char *user_prompt) {
-    assert(payload != NULL);
-    assert(user_prompt != NULL);
-
-    int payload_size = snprintf(NULL, 0, PAYLOAD_TEMPLATE, SYSTEM_INSTRUCTION_TEMPLATE, user_prompt);
-
-    if (payload_size < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to calculate payload size\n", __FILE__, __LINE__);
-        return -1;
-    }
-    else if (payload_size >= 4096) {
-        (void)fprintf(stderr, "%s:%d: Payload size exceeds maximum allowed size\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    if (snprintf(payload, (size_t)4096, PAYLOAD_TEMPLATE, SYSTEM_INSTRUCTION_TEMPLATE, user_prompt) < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to compose payload\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    assert(payload != NULL);
-    assert(payload_size == (int)strlen(payload));
 
     return 0;
 }
@@ -337,8 +327,7 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
         return -1;
     }
 
-    // NOTE: HTTP/1.X status line is different from HTTP/2 status line;
-    // so for now only HTTP/1.1 is supported.
+    // NOTE: HTTP/1.X status line is different from HTTP/2 status line, so for now only HTTP/1.1 is supported.
 
     if (*status_line_accepted == false) {
         if (strchr(header_line, ':') == NULL) {
@@ -358,8 +347,7 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
     }
 
     // NOTE: "In HTTP/1.X, a header is a case-insensitive name followed by a colon, then optional whitespace which will be ignored,  [...]"
-    // TODO: Implement a ASCII case-insensitive comparison helper.
-    // TODO: Also, whitespace is optional after colon.
+    // TODO: Maybe need to implement ASCII case-insensitive comparison helper and whitespace handling for more robust header validation?
 
     if (strchr(header_line, ':') == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid header line: %s\n", __FILE__, __LINE__, header_line);
