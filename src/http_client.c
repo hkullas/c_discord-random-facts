@@ -118,9 +118,10 @@ int parse_headers(char **current_pos, const char *line_break, bool *is_json_resp
         return -1;
     }
 
+    size_t header_count = 0U;
     bool status_line_accepted = false;
 
-    while (strncmp(*current_pos, line_break, strlen(line_break)) != 0) {
+    while (header_count < MAX_HEADERS_COUNT && strncmp(*current_pos, line_break, strlen(line_break)) != 0) {
         char *line_end = strstr(*current_pos, line_break);
 
         if (line_end == NULL) {
@@ -137,6 +138,12 @@ int parse_headers(char **current_pos, const char *line_break, bool *is_json_resp
 
         *line_end = '\r';
         *current_pos = line_end + strlen(line_break);
+        header_count++;
+    }
+
+    if (header_count == MAX_HEADERS_COUNT && strncmp(*current_pos, line_break, strlen(line_break)) != 0) {
+        (void)fprintf(stderr, "%s:%d: Exceeded maximum number of headers (%d)\n", __FILE__, __LINE__, (int)MAX_HEADERS_COUNT);
+        return -1;
     }
 
     return 0;
@@ -148,7 +155,9 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
         return -1;
     }
 
-    while (strncmp(*current_pos, zero_chunk, strlen(zero_chunk)) != 0) {
+    size_t chunks_count = 0;
+
+    while (chunks_count < MAX_CHUNKS_COUNT && strncmp(*current_pos, zero_chunk, strlen(zero_chunk)) != 0) {
         char *size_line_end = strstr(*current_pos, line_break);
 
         if (size_line_end == NULL) {
@@ -205,6 +214,13 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
             (void)fprintf(stderr, "%s:%d: Expected CRLF after chunk data but did not find it\n", __FILE__, __LINE__);
             return -1;
         }
+
+        chunks_count++;
+    }
+
+    if (chunks_count == MAX_CHUNKS_COUNT && strncmp(*current_pos, zero_chunk, strlen(zero_chunk)) != 0) {
+        (void)fprintf(stderr, "%s:%d: Exceeded maximum number of chunks (%d)\n", __FILE__, __LINE__, (int)MAX_CHUNKS_COUNT);
+        return -1;
     }
 
     return 0;

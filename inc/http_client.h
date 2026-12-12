@@ -7,6 +7,9 @@
 
 #include "tcp_client.h"
 
+#define MAX_HEADERS_COUNT 64U
+#define MAX_CHUNKS_COUNT 64U
+
 #define MAX_REQUEST_SIZE 2048U
 #define MAX_REQ_PAYLOAD_SIZE 1024U
 #define MAX_USER_PROMPT_SIZE 96U
