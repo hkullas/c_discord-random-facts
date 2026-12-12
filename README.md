@@ -2,7 +2,7 @@
 
 > This is not meant to be a production-ready bot, but rather a learning project out of curiosity and experimentation.
 
-A simple Discord bot written in C that asks random facts from the Gemini API, based on the user input, and sends them back to the Discord channel.
+A simple Discord bot written in C that asks, based on the user input, random facts from the Gemini API and sends them back to the Discord channel.
 
 Previous facts are stored in a separate XML file to prevent Gemini offering the same facts about the same subject again.
 
