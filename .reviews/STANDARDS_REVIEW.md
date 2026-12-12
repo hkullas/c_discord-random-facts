@@ -2,7 +2,7 @@
 
 ## Scope
 
-- Review only repository-maintained code files (e.g. *.md files are excluded).
+- Review only repository-maintained code files (e.g. `*.md` files are excluded).
 - Exclude third-party, vendored, and automatically generated code.
 
 > Do **not** open, read, search, or inspect any other files.

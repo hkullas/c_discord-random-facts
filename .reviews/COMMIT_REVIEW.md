@@ -2,7 +2,7 @@
 
 ## Scope
 
-- Review only repository-maintained code changes presented by git diff (excluding, for example, *.md files).
+- Review only repository-maintained code changes presented by git diff (excluding, for example, `*.md` files).
 - If the user explicitly specifies a repository, one or more files, a commit ID, or a commit range, restrict the review to the specified scope.
 - If multiple scope restrictions are provided, apply all of them.
 - Exclude third-party, vendored, and automatically generated code.
@@ -96,7 +96,7 @@ If an identified issue cannot be verified from the git diff alone, classify it a
 
 ## Report
 
-Write the review results to .reviews/COMMIT_REPORT.md.
+Write the review results to [COMMIT_REPORT](.reviews/COMMIT_REPORT.md).
 
 If the report file already exists, overwrite its entire contents.
 
