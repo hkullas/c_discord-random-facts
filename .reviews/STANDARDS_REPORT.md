@@ -1,10 +1,10 @@
 # Standards Report
 
 **Repository**: hkullas/c_discord-random-facts  
-**Date and time**: 2026-12-08 23:39:10 +02:00  
-**Reviewed files**: src/file_handler.c, src/main.c, src/tcp_client.c, inc/file_handler.h, inc/tcp_client.h  
+**Date and time**: 2026-12-12 14:12:41 +02:00  
+**Reviewed files**: inc/file_handler.h, inc/http_client.h, inc/tcp_client.h, src/file_handler.c, src/http_client.c, src/tcp_client.c  
 
-**Coding standard**: Return values must be checked and handled appropriately  
-**Location**: src/main.c:27, src/main.c:35; src/file_handler.c:51-52, src/file_handler.c:75-82  
-**Issue**: Cleanup and file-close return values are discarded on error paths, so failures in wiping the API key or closing the file are not reported or propagated.  
-**Improvements**: Check these return values and report or propagate cleanup failures while preserving the original operation error.
+**Coding standard**: All loops must have a fixed upper-bound  
+**Location**: src/http_client.c:123, src/http_client.c:151  
+**Issue**: The loops in parse_headers and parse_chunks stop only when they find a delimiter. Neither loop enforces a fixed maximum number of iterations, so their bounds depend on input data.  
+**Improvements**: Track an explicit input length or remaining-byte count and stop at a fixed limit derived from the receive-buffer capacity.
