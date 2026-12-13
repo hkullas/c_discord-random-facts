@@ -1,10 +1,26 @@
 # Discord Bot for Random Facts
 
-> This is not meant to be a production-ready bot, but rather a learning project out of curiosity and experimentation.
+> This is not meant to be a production-ready product, but rather a learning project out of curiosity and experimentation.
 
 A simple Discord bot written in C that asks, based on the user input, random facts from the Gemini API and sends them back to the Discord channel.
 
 Previous facts are stored in a separate XML file to prevent Gemini offering the same facts about the same subject again.
+
+#### Status
+
+Asks for a subject from the user via CLI, composes a HTTP request, sends it to the Gemini API, parses the JSON response to separate the fact, identifier and source, and finally outputs those back to the CLI.
+
+#### Next
+
+- Saving received identifiers (or facts as a whole?) to an XML file
+- Fetching the identifiers from the XML file for every request
+- Sending the identifiers to the Gemini API together with the subject
+
+#### Open
+
+- What is the format for saving identifiers: XML, SQLite, JSON... ?
+- How many facts will be stored?
+- Can files be sent to the Gemini API?
 
 ## Purpose
 
@@ -48,4 +64,4 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 
 ## Use of AI
 
-GitHub Copilot is mainly used for research, documentation and other similar editorial tasks, as well as with code reviews.
+GitHub Copilot is mainly used for research, documentation and other similar editorial tasks, as well as to perform code reviews.
