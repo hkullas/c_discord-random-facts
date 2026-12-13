@@ -5,15 +5,20 @@
 #include "tcp_client.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
+#include <bearssl.h>
 #include <minwinbase.h>
 #include <minwindef.h>
 #include <winerror.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
+
+#include "bearssl_ssl.h"
+#include "trust_anchors.h"
 
 #include "http_client.h"
 
@@ -23,10 +28,14 @@ static int get_address_list(const char *address, const char *port, struct addrin
 static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx);
 static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx);
 static int set_socket_options(struct tcp_client *tcp_client);
+static int initialize_tls(struct tcp_client *tcp_client);
 
 static int send_message(struct tcp_client *tcp_client, const char *request, int request_size);
 
 static int close_socket(SOCKET socket_ctx);
+
+static int tls_read(void *ctx, unsigned char *buf, size_t len);
+static int tls_write(void *ctx, const unsigned char *buf, size_t len);
 
 int setup_tcp_connection(struct tcp_client *tcp_client) {
     if (tcp_client == NULL) {
@@ -49,6 +58,7 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
     tcp_client->address = tcp_client->address != NULL ? tcp_client->address : DEFAULT_ADDRESS;
     tcp_client->port = tcp_client->port != NULL ? tcp_client->port : DEFAULT_PORT;
     tcp_client->socket = INVALID_SOCKET;
+    tcp_client->is_tls_initialized = false;
 
     if (create_and_connect_to_socket(tcp_client) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to create and/or connect to socket\n", __FILE__, __LINE__);
@@ -59,6 +69,13 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         (void)fprintf(stderr, "%s:%d: Failed to set socket options\n", __FILE__, __LINE__);
         return -1;
     }
+
+    if (initialize_tls(tcp_client) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to initialize TLS context\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    tcp_client->is_shutting_down = false;
 
     return 0;
 }
@@ -126,9 +143,15 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
             return -1;
         }
 
-        int res = recv(tcp_client->socket, (recv_buffer + received_bytes), (recv_buffer_size - received_bytes - 1), 0);
+        // NOTE: Apparently could also just use br_sslio_read_all() which would handle the loop internally,
+        // but since I have already done this pre-TLS implementation...
+
+        int res = br_sslio_read(&tcp_client->io_ctx, (recv_buffer + received_bytes), (size_t)(recv_buffer_size - received_bytes - 1));
 
         if (res > 0) {
+            // (void)printf("Received %d bytes\n", res);
+            // (void)printf("Received data:\n%s\n", (recv_buffer + received_bytes));
+
             received_bytes += res;
             recv_buffer[received_bytes] = '\0';
 
@@ -227,6 +250,31 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
 
     int res = 0;
 
+    if (tcp_client->is_tls_initialized == true) {
+        tcp_client->is_shutting_down = true;
+
+        if (br_sslio_close(&tcp_client->io_ctx) != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to close TLS I/O context for TCP client (%s)\n", __FILE__, __LINE__, tcp_client->address);
+            res = -1;
+        }
+
+        if (br_ssl_engine_current_state(&tcp_client->ssl_ctx.eng) == BR_SSL_CLOSED) {
+            int err = br_ssl_engine_last_error(&tcp_client->ssl_ctx.eng);
+
+            if (err == 0) {
+                (void)fprintf(stderr, "%s:%d: TLS socket closed\n", __FILE__, __LINE__);
+            }
+            else {
+                (void)fprintf(stderr, "%s:%d: SSL error while closing TLS socket: %d\n", __FILE__, __LINE__, err);
+                res = -1;
+            }
+        }
+        else {
+            (void)fprintf(stderr, "%s:%d: TLS socket closed without proper SSL termination\n", __FILE__, __LINE__);
+            res = -1;
+        }
+    }
+
     if (tcp_client->is_connected == true && tcp_client->socket != INVALID_SOCKET) {
         if (close_socket(tcp_client->socket) != 0) {
             (void)fprintf(stderr, "%s:%d: Failed to close socket for TCP client (%s)\n", __FILE__, __LINE__, tcp_client->address);
@@ -246,6 +294,11 @@ static int initialize_winsock(void) {
 
     if (WSAStartup(MAKEWORD(2, 2), &wsa_data) != 0) {
         (void)fprintf(stderr, "%s:%d: WSAStartup failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+        return -1;
+    }
+
+    if (LOBYTE(wsa_data.wVersion) != 2 || HIBYTE(wsa_data.wVersion) != 2) {
+        (void)fprintf(stderr, "%s:%d: Winsock version 2.2 is not supported\n", __FILE__, __LINE__);
         return -1;
     }
 
@@ -347,7 +400,7 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
         return -1;
     }
 
-    // TODO: Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
+    // HIGH! Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
 
     assert(*socket_ctx != INVALID_SOCKET);
 
@@ -359,7 +412,7 @@ static int set_socket_options(struct tcp_client *tcp_client) {
     assert(tcp_client != NULL);
     assert(tcp_client->socket != INVALID_SOCKET);
 
-    int timeout = 5000;
+    int timeout = SOCKET_TIMEOUT;
 
     if (setsockopt(tcp_client->socket, SOL_SOCKET, SO_SNDTIMEO, (const char *)&timeout, sizeof(timeout)) == SOCKET_ERROR) {
         (void)fprintf(stderr, "%s:%d: setsockopt (%d) failed: %d\n", __FILE__, __LINE__, SO_SNDTIMEO, WSAGetLastError());
@@ -375,15 +428,45 @@ static int set_socket_options(struct tcp_client *tcp_client) {
 }
 
 /** */
+static int initialize_tls(struct tcp_client *tcp_client) {
+    assert(tcp_client != NULL);
+    assert(tcp_client->socket != INVALID_SOCKET);
+
+    br_ssl_client_init_full(&tcp_client->ssl_ctx, &tcp_client->x509_ctx, TAs, TAs_NUM);
+    br_ssl_engine_set_buffer(&tcp_client->ssl_ctx.eng, tcp_client->io_buffer, sizeof(tcp_client->io_buffer), 1);
+
+    if (br_ssl_client_reset(&tcp_client->ssl_ctx, tcp_client->address, 0) != 1) {
+        (void)fprintf(stderr, "%s:%d: Failed to reset SSL client context\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    br_sslio_init(&tcp_client->io_ctx, &tcp_client->ssl_ctx.eng, tls_read, tcp_client, tls_write, tcp_client);
+
+    if (br_sslio_flush(&tcp_client->io_ctx) != 0) {
+        (void)fprintf(stderr, "%s:%d: TLS handshake, or BearSSL initialization, failed\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    return 0;
+}
+
+/** */
 static int send_message(struct tcp_client *tcp_client, const char *request, int request_size) {
     assert(tcp_client != NULL);
     assert(request != NULL);
+
+    // (void)printf("Sending to: %s:%s", tcp_client->address, tcp_client->port);
+    // (void)printf("Sending %d bytes\n", request_size);
+    // (void)printf("Sending data:\n%s\n", request);
 
     int res = 0;
     int sent_bytes = 0;
 
     while (sent_bytes < request_size) {
-        res = send(tcp_client->socket, (request + sent_bytes), (request_size - sent_bytes), 0);
+        // NOTE: Apparently could also just use br_sslio_write_all() which would handle the loop internally,
+        // but since I have already done this pre-TLS implementation...
+
+        res = br_sslio_write(&tcp_client->io_ctx, (request + sent_bytes), (size_t)(request_size - sent_bytes));
 
         if (res > 0) {
             sent_bytes += res;
@@ -412,6 +495,11 @@ static int send_message(struct tcp_client *tcp_client, const char *request, int 
         return -1;
     }
 
+    if (br_sslio_flush(&tcp_client->io_ctx) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to flush SSL I/O buffer\n", __FILE__, __LINE__);
+        return -1;
+    }
+
     return 0;
 }
 
@@ -432,4 +520,64 @@ static int close_socket(SOCKET socket_ctx) {
     }
 
     return res;
+}
+
+/** */
+static int tls_read(void *ctx, unsigned char *buf, size_t len) {
+    // NOTE: This function is adapted from the BearSSL library's example code.
+
+    tcp_client_t *tls_ctx = (tcp_client_t *)ctx;
+
+    if (tls_ctx == NULL || buf == NULL || len == 0U || len > (size_t)INT_MAX || tls_ctx->socket == INVALID_SOCKET) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for tls_read\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    for (;;) {
+        int rlen = recv(tls_ctx->socket, (char *)buf, (int)len, 0);
+
+        if (rlen == SOCKET_ERROR) {
+            if (tls_ctx->is_shutting_down == false) {
+                (void)fprintf(stderr, "%s:%d: tls_read/recv failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+            }
+
+            return -1;
+        }
+        else if (rlen == 0) {
+            if (tls_ctx->is_shutting_down == false) {
+                (void)fprintf(stderr, "%s:%d: tls_read/recv: connection closed by server\n", __FILE__, __LINE__);
+            }
+
+            return -1;
+        }
+
+        return rlen;
+    }
+}
+
+/** */
+static int tls_write(void *ctx, const unsigned char *buf, size_t len) {
+    // NOTE: This function is adapted from the BearSSL library's example code.
+
+    tcp_client_t *tls_ctx = (tcp_client_t *)ctx;
+
+    if (tls_ctx == NULL || buf == NULL || len == 0U || len > (size_t)INT_MAX || tls_ctx->socket == INVALID_SOCKET) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for tls_write\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    for (;;) {
+        int wlen = send(tls_ctx->socket, (const char *)buf, (int)len, 0);
+
+        if (wlen == SOCKET_ERROR) {
+            (void)fprintf(stderr, "%s:%d: tls_write/send failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+            return -1;
+        }
+        else if (wlen == 0) {
+            (void)fprintf(stderr, "%s:%d: An unexpected error occurred in tls_write/send\n", __FILE__, __LINE__);
+            return -1;
+        }
+
+        return wlen;
+    }
 }

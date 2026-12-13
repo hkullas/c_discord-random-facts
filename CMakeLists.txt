@@ -32,6 +32,7 @@ target_include_directories(
             libs/jsmn/inc
         PRIVATE
             inc
+            inc/generated
 )
 
 target_include_directories(
@@ -94,4 +95,5 @@ target_compile_options(
             -Wdouble-promotion
             -Wfloat-equal
             -Wbidi-chars=any,ucn
+            -O2
 )

@@ -35,6 +35,7 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 - [TCP client](https://learn.microsoft.com/en-us/windows/win32/api/_winsock/)
 - [HTTP client](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers)
 - [C17](https://devdocs.io/c/)
+- [CRT](https://learn.microsoft.com/en-us/cpp/c-runtime-library/c-run-time-library-reference?view=msvc-180)
 - [BearSSL](https://www.bearssl.org/)
 - [Gemini API](https://aistudio.google.com/docs?codelanguage=rest)
 - [jsmn](https://github.com/zserge/jsmn)

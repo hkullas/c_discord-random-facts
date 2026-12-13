@@ -5,6 +5,7 @@
 #include "http_client.h"
 
 #include <assert.h>
+#include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -198,7 +199,7 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
 
             size_t payload_len = strlen(payload);
 
-            if (chunk_len >= (MAX_REQ_PAYLOAD_SIZE - payload_len)) {
+            if (chunk_len >= (MAX_RECV_PAYLOAD_SIZE - payload_len)) {
                 (void)fprintf(stderr, "%s:%d: Payload size exceeds maximum allowed size\n", __FILE__, __LINE__);
                 return -1;
             }
@@ -232,79 +233,138 @@ int parse_payload(char *payload, char *fact_buffer, char *identifier_buffer, cha
         return -1;
     }
 
-    // NOTE: There is not (or rather, should not be) any kind of formatting or escaping in the payload.
+    char text[MAX_TOKEN_SIZE] = {0};
 
     jsmn_parser parser;
-    jsmntok_t tokens[MAX_JSON_TOKENS];
+    jsmntok_t tokens[MAX_JSON_TOKENS] = {0};
 
     jsmn_init(&parser);
 
     int tok = jsmn_parse(&parser, payload, strlen(payload), tokens, MAX_JSON_TOKENS);
 
     if (tok < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to parse JSON payload: %d\n", __FILE__, __LINE__, tok);
+        (void)fprintf(stderr, "%s:%d: Expected token capacity (%d) reached in JSON payload:\n%s\n", __FILE__, __LINE__, (int)MAX_JSON_TOKENS, payload);
         return -1;
     }
     else if (tok == 0) {
-        (void)fprintf(stderr, "%s:%d: No tokens found in JSON payload\n", __FILE__, __LINE__);
+        (void)fprintf(stderr, "%s:%d: No tokens found in JSON payload:\n%s\n", __FILE__, __LINE__, payload);
         return -1;
     }
     else if (tokens[0].type != JSMN_OBJECT) {
-        (void)fprintf(stderr, "%s:%d: Expected JSON object at root of payload\n", __FILE__, __LINE__);
+        (void)fprintf(stderr, "%s:%d: Expected JSON object at root of payload:\n%s\n", __FILE__, __LINE__, payload);
         return -1;
     }
-
-    int res = 0;
-
-    // TODO: Maybe need to find more robust and sophisticated way to handle this?
-    // Need to implement TLS/BearSSL first to make sure this is working properly for this use case.
-
-    // TODO: Also, maybe need to move the for loop into a helper function to avoid deep nesting and improve readability?
 
     for (int i = 1; i < tok - 1; i++) {
         int token_size = tokens[i + 1].end - tokens[i + 1].start;
         char *token_str = payload + tokens[i + 1].start;
 
-        res = 0;
+        int res = 0;
 
         if (token_size <= 0) {
-            (void)fprintf(stderr, "%s:%d: Invalid token in JSON payload\n", __FILE__, __LINE__);
+            (void)fprintf(stderr, "%s:%d: Invalid token in JSON payload:\n%s\n", __FILE__, __LINE__, payload);
             continue;
         }
 
-        if (jsoneq(payload, &tokens[i], "fact") == 0) {
-            if (token_size >= (int)MAX_FACT_SIZE) {
-                (void)fprintf(stderr, "%s:%d: Fact exceeds maximum length of %d characters\n", __FILE__, __LINE__, (int)(MAX_FACT_SIZE - 1));
+        if (jsoneq(payload, &tokens[i], "text") == 0) {
+            if (token_size >= (int)MAX_TOKEN_SIZE) {
+                (void)fprintf(stderr, "%s:%d: Token exceeds maximum length of %d characters:\n%s\n", __FILE__, __LINE__, (int)(MAX_TOKEN_SIZE - 1), payload);
                 return -1;
             }
 
-            res = snprintf(fact_buffer, MAX_FACT_SIZE, "%.*s", token_size, token_str);
-        }
-        else if (jsoneq(payload, &tokens[i], "identifier") == 0) {
-            if (token_size >= (int)MAX_IDENTIFIER_SIZE) {
-                (void)fprintf(stderr, "%s:%d: Identifier exceeds maximum length of %d characters\n", __FILE__, __LINE__, (int)(MAX_IDENTIFIER_SIZE - 1));
-                return -1;
-            }
-
-            res = snprintf(identifier_buffer, MAX_IDENTIFIER_SIZE, "%.*s", token_size, token_str);
-        }
-        else if (jsoneq(payload, &tokens[i], "source") == 0) {
-            if (token_size >= (int)MAX_SOURCE_SIZE) {
-                (void)fprintf(stderr, "%s:%d: Source exceeds maximum length of %d characters\n", __FILE__, __LINE__, (int)(MAX_SOURCE_SIZE - 1));
-                return -1;
-            }
-
-            res = snprintf(source_buffer, MAX_SOURCE_SIZE, "%.*s", token_size, token_str);
+            res = snprintf(text, MAX_TOKEN_SIZE, "%.*s", token_size, token_str);
         }
 
         if (res < 0 || res >= (int)MAX_TOKEN_SIZE) {
-            (void)fprintf(stderr, "%s:%d: Failed to copy value from JSON payload\n", __FILE__, __LINE__);
+            (void)fprintf(stderr, "%s:%d: Failed to copy value from JSON payload:\n%s\n", __FILE__, __LINE__, payload);
             return -1;
+        }
+
+        if (text[0] != '\0') {
+            break;
+        }
+    }
+
+    int current_char = 0;
+
+    while (text[current_char] != '\0' && current_char < (int)(sizeof(text) - 1)) {
+        if (text[current_char] == '\\' && text[current_char + 1] == '"') {
+            if (memmove(&text[current_char], &text[current_char + 1], strlen(&text[current_char + 1]) + 1) == NULL) {
+                (void)fprintf(stderr, "%s:%d: Failed to decode text JSON string\n", __FILE__, __LINE__);
+                return -1;
+            }
+        }
+
+        current_char++;
+    }
+
+    text[current_char] = '\0';
+
+    jsmn_init(&parser);
+
+    tok = jsmn_parse(&parser, text, strlen(text), tokens, MAX_JSON_TOKENS);
+
+    if (tok < 0) {
+        (void)fprintf(stderr, "%s:%d: Expected token capacity (%d) reached in JSON text:\n%s\n", __FILE__, __LINE__, (int)MAX_JSON_TOKENS, text);
+        return -1;
+    }
+    else if (tok == 0) {
+        (void)fprintf(stderr, "%s:%d: No tokens found in JSON text:\n%s\n", __FILE__, __LINE__, text);
+        return -1;
+    }
+    else if (tokens[0].type != JSMN_OBJECT) {
+        (void)fprintf(stderr, "%s:%d: Expected JSON object at root of text:\n%s\n", __FILE__, __LINE__, text);
+        return -1;
+    }
+
+    for (int i = 1; i < tok - 1; i++) {
+        int token_size = tokens[i + 1].end - tokens[i + 1].start;
+        char *token_str = text + tokens[i + 1].start;
+
+        int res = 0;
+
+        if (token_size <= 0) {
+            (void)fprintf(stderr, "%s:%d: Invalid token in JSON text:\n%s\n", __FILE__, __LINE__, text);
+            continue;
+        }
+
+        if (jsoneq(text, &tokens[i], "fact") == 0) {
+            if (token_size >= (int)MAX_TOKEN_SIZE) {
+                (void)fprintf(stderr, "%s:%d: Token exceeds maximum length of %d characters:\n%s\n", __FILE__, __LINE__, (int)(MAX_TOKEN_SIZE - 1), text);
+                return -1;
+            }
+
+            res = snprintf(fact_buffer, MAX_TOKEN_SIZE, "%.*s", token_size, token_str);
+        }
+        else if (jsoneq(text, &tokens[i], "identifier") == 0) {
+            if (token_size >= (int)MAX_TOKEN_SIZE) {
+                (void)fprintf(stderr, "%s:%d: Token exceeds maximum length of %d characters:\n%s\n", __FILE__, __LINE__, (int)(MAX_TOKEN_SIZE - 1), text);
+                return -1;
+            }
+
+            res = snprintf(identifier_buffer, MAX_TOKEN_SIZE, "%.*s", token_size, token_str);
+        }
+        else if (jsoneq(text, &tokens[i], "source") == 0) {
+            if (token_size >= (int)MAX_TOKEN_SIZE) {
+                (void)fprintf(stderr, "%s:%d: Token exceeds maximum length of %d characters:\n%s\n", __FILE__, __LINE__, (int)(MAX_TOKEN_SIZE - 1), text);
+                return -1;
+            }
+
+            res = snprintf(source_buffer, MAX_TOKEN_SIZE, "%.*s", token_size, token_str);
+        }
+
+        if (res < 0 || res >= (int)MAX_TOKEN_SIZE) {
+            (void)fprintf(stderr, "%s:%d: Failed to copy value from JSON text:\n%s\n", __FILE__, __LINE__, text);
+            return -1;
+        }
+
+        if (fact_buffer[0] != '\0' && identifier_buffer[0] != '\0' && source_buffer[0] != '\0') {
+            break;
         }
     }
 
     if (fact_buffer[0] == '\0' || identifier_buffer[0] == '\0' || source_buffer[0] == '\0') {
-        (void)fprintf(stderr, "%s:%d: Missing required fields in JSON payload\n", __FILE__, __LINE__);
+        (void)fprintf(stderr, "%s:%d: Missing required fields in JSON payload:\n%s\n", __FILE__, __LINE__, payload);
         return -1;
     }
 
@@ -337,6 +397,9 @@ int verify_end_of_data(const char *current_pos, const char *line_break, const ch
 /** */
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked) {
     assert(header_line != NULL);
+    assert(status_line_accepted != NULL);
+    assert(is_json_response != NULL);
+    assert(is_chunked != NULL);
 
     if (header_line == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameter for validate_status_line\n", __FILE__, __LINE__);
@@ -348,7 +411,7 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
     if (*status_line_accepted == false) {
         if (strchr(header_line, ':') == NULL) {
             if (validate_status_line(header_line) != 0) {
-                (void)fprintf(stderr, "%s:%d: Invalid status line: %s\n", __FILE__, __LINE__, header_line);
+                (void)fprintf(stderr, "%s:%d: Invalid status line: '%s'\n", __FILE__, __LINE__, header_line);
                 return -1;
             }
 
@@ -357,46 +420,63 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
             return 0;
         }
         else {
-            (void)fprintf(stderr, "%s:%d: Expected status line but found header line: %s\n", __FILE__, __LINE__, header_line);
+            (void)fprintf(stderr, "%s:%d: Expected status line but found header line: '%s'\n", __FILE__, __LINE__, header_line);
             return -1;
         }
     }
 
-    // NOTE: "In HTTP/1.X, a header is a case-insensitive name followed by a colon, then optional whitespace which will be ignored,  [...]"
-    // TODO: Maybe need to implement ASCII case-insensitive comparison helper and whitespace handling for more robust header validation?
-
     if (strchr(header_line, ':') == NULL) {
-        (void)fprintf(stderr, "%s:%d: Invalid header line: %s\n", __FILE__, __LINE__, header_line);
+        (void)fprintf(stderr, "%s:%d: Invalid header line: '%s'\n", __FILE__, __LINE__, header_line);
+        return -1;
+    }
+    else if (strlen(header_line) >= MAX_HEADER_SIZE) {
+        (void)fprintf(stderr, "%s:%d: Header line exceeds maximum length of %d characters: '%s'\n", __FILE__, __LINE__, (int)(MAX_HEADER_SIZE - 1), header_line);
         return -1;
     }
 
-    const char *content_type = "Content-Type: ";
-    const char *transfer_encoding = "Transfer-Encoding: ";
-    const char *content_length = "Content-Length: ";
+    // NOTE: "In HTTP/1.X, a header is a case-insensitive name followed by a colon, then optional whitespace which will be ignored,  [...]"
 
-    if (strncmp(header_line, content_type, strlen(content_type)) == 0) {
-        const char *content_type_value = header_line + strlen(content_type);
+    char lowercase_header_line[MAX_HEADER_SIZE] = {0};
+    int current_char = 0;
+
+    while (header_line[current_char] != '\0' && current_char < (int)(sizeof(lowercase_header_line) - 1)) {
+        lowercase_header_line[current_char] = (char)tolower((unsigned char)header_line[current_char]);
+        current_char++;
+    }
+
+    lowercase_header_line[current_char] = '\0';
+
+    // TODO: Get rid of the optional whitespace after the colon in a proper way instead of expecting it to be there there.
+
+    //
+
+    const char *content_type = "content-type: ";
+    const char *transfer_encoding = "transfer-encoding: ";
+    const char *content_length = "content-length: ";
+
+    if (strncmp(lowercase_header_line, content_type, strlen(content_type)) == 0) {
+        const char *content_type_value = lowercase_header_line + strlen(content_type);
         const char *app_json = "application/json";
         const char *app_json_utf8 = "application/json; charset=utf-8";
 
         if (strcmp(content_type_value, app_json) != 0 && strcmp(content_type_value, app_json_utf8) != 0) {
-            (void)fprintf(stderr, "%s:%d: Invalid Content-Type value: %s\n", __FILE__, __LINE__, content_type_value);
+            (void)fprintf(stderr, "%s:%d: Invalid Content-Type value: '%s'\n", __FILE__, __LINE__, content_type_value);
             return -1;
         }
 
         *is_json_response = true;
     }
-    else if (strncmp(header_line, transfer_encoding, strlen(transfer_encoding)) == 0) {
-        const char *transfer_encoding_value = header_line + strlen(transfer_encoding);
+    else if (strncmp(lowercase_header_line, transfer_encoding, strlen(transfer_encoding)) == 0) {
+        const char *transfer_encoding_value = lowercase_header_line + strlen(transfer_encoding);
 
         if (strcmp(transfer_encoding_value, "chunked") != 0) {
-            (void)fprintf(stderr, "%s:%d: Invalid Transfer-Encoding value: %s\n", __FILE__, __LINE__, transfer_encoding_value);
+            (void)fprintf(stderr, "%s:%d: Invalid Transfer-Encoding value: '%s'\n", __FILE__, __LINE__, transfer_encoding_value);
             return -1;
         }
 
         *is_chunked = true;
     }
-    else if (strncmp(header_line, content_length, strlen(content_length)) == 0) {
+    else if (strncmp(lowercase_header_line, content_length, strlen(content_length)) == 0) {
         (void)fprintf(stderr, "%s:%d: Content-Length header is not supported yet\n", __FILE__, __LINE__);
         return -1;
     }
@@ -411,7 +491,7 @@ static int validate_status_line(const char *header_line) {
     const char *http_version = "HTTP/1.1 ";
 
     if (strncmp(header_line, http_version, strlen(http_version)) != 0) {
-        (void)fprintf(stderr, "%s:%d: Invalid HTTP version in status line: %s\n", __FILE__, __LINE__, header_line);
+        (void)fprintf(stderr, "%s:%d: Invalid HTTP version in status line: '%s'\n", __FILE__, __LINE__, header_line);
         return -1;
     }
 
@@ -424,12 +504,12 @@ static int validate_status_line(const char *header_line) {
     long status_code = strtol(current_pos, &end, 10);
 
     if (end == current_pos || (end - current_pos) != status_code_length || *end != ' ' || errno == ERANGE || status_code < 0) {
-        (void)fprintf(stderr, "%s:%d: Invalid status code in status line: %s\n", __FILE__, __LINE__, header_line);
+        (void)fprintf(stderr, "%s:%d: Invalid status code in status line: '%s'\n", __FILE__, __LINE__, header_line);
         return -1;
     }
 
     if ((size_t)status_code != 200) {
-        (void)fprintf(stderr, "%s:%d: Received non-200 status code: %ld: %s\n", __FILE__, __LINE__, status_code, current_pos);
+        (void)fprintf(stderr, "%s:%d: Received non-200 status code: %ld: '%s'\n", __FILE__, __LINE__, status_code, current_pos);
         return -1;
     }
 
@@ -440,6 +520,13 @@ static int validate_status_line(const char *header_line) {
 
 /** */
 static int jsoneq(const char *json, jsmntok_t *tok, const char *s) {
+    // NOTE: This function is adapted from the jsmn library's example code.
+
+    if (json == NULL || tok == NULL || s == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for jsoneq\n", __FILE__, __LINE__);
+        return -1;
+    }
+
     if (tok->type == JSMN_STRING && (int)strlen(s) == (tok->end - tok->start) && strncmp(json + tok->start, s, (size_t)(tok->end - tok->start)) == 0) {
         return 0;
     }
