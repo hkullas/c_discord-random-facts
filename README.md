@@ -8,7 +8,11 @@ Previous facts are stored in a separate XML file to prevent Gemini offering the 
 
 ### Status
 
-Asks for a subject from the user via CLI, composes a HTTP request, sends it to the Gemini API, parses the JSON response to separate the fact, identifier and source, and finally outputs those back to the CLI.
+1. Asks for a subject from the user via CLI
+2. Composes a HTTP request
+3. Sends it to the Gemini API
+4. Parses the JSON response to separate the fact, identifier and source
+5. And finally outputs those back to the CLI.
 
 ### Next
 
