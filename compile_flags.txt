@@ -1,4 +1,5 @@
 -Iinc
--Iinc/generated
 -Ilibs/jsmn/inc
 -Ilibs/bearssl/inc
+-Iinc/generated
+-Ilibs/xml.h/inc
