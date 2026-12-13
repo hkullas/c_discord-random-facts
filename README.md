@@ -60,6 +60,7 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 - [Gemini API](https://aistudio.google.com/docs?codelanguage=rest)
 - [zserge/jsmn](https://github.com/zserge/jsmn)
 - [mrvladus/xml.h](https://github.com/mrvladus/xml.h)
+- [XML](https://www.w3schools.com/xml/default.asp)
 - [Discord API](https://docs.discord.com/developers/reference)
 - [CMake](https://cmake.org/documentation/)
 - [Git](https://git-scm.com/doc)
