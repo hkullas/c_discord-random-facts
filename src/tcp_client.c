@@ -117,8 +117,6 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
         return -1;
     }
 
-    // TODO: Maybe divide into smaller functions to avoid deep nesting and improve readability?
-
     char recv_buffer[MAX_RECEIVE_SIZE] = {0};
     int recv_buffer_size = (int)sizeof(recv_buffer);
 

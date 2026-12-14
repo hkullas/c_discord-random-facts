@@ -53,15 +53,35 @@ static const char PAYLOAD_TEMPLATE[] =
 static const char SYSTEM_INSTRUCTION_TEMPLATE[] =
     "You are a fact generator. Provide one interesting fact of a chosen subject, written in 5 sentences. "
     "The fact must NOT be a common knowledge fact, and it must be true in current year. "
-    "Write the fact as if you were a %s in %s telling it to a %s. Introduce yourself and tell the premise first before giving the fact. "
+    "Write the fact as if you were a %s from %s telling it to a %s. Introduce yourself, say from which era you are from and tell the premise first before giving the fact. "
     "Rules: "
     "1. Create a 5-word identifier describing the fact using only lowercase letters and hyphens (e.g., five-word-identifier-describing-fact). "
     "2. If the user provides previous identifiers, choose a completely new fact that does not overlap with any of them. "
     "3. Provide a direct, valid URL to a credible source supporting the fact. "
     "4. Output everything on a single line, separated by spaces. "
-    "5. Do not include line breaks, quotation marks, Markdown formatting, or any conversational filler. ";
+    "5. Do not include line breaks, quotation marks, Markdown formatting, or any conversational filler. "
+    "Previous identifiers: %s. ";
 
 static const char USER_PROMPT_TEMPLATE[] = "Generate a fact about the following subject: %s";
+
+static const char *FACT_TELLERS[] = {
+    "scientist", "historian", "journalist", "philosopher", "mathematician",
+    "engineer", "artist", "musician", "chef", "explorer",
+    "inventor", "author", "teacher", "athlete", "doctor",
+    "architect", "programmer", "activist", "diplomat", "astronaut"
+};
+
+static const char *FACT_TIMES[] = {
+    "19th century", "20th century", "21st century", "ancient times", "medieval times",
+    "renaissance period", "industrial revolution", "modern era", "future era", "space age"
+};
+
+static const char *FACT_AUDIENCES[] = {
+    "child", "teenager", "adult", "senior citizen", "student",
+    "professional", "hobbyist", "beginner", "expert", "researcher",
+    "traveler", "gamer", "reader", "writer", "thinker",
+    "dreamer", "innovator", "visionary", "leader", "explorer"
+};
 
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked);
 static int validate_status_line(const char *header_line);
@@ -90,32 +110,29 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         return -1;
     }
 
-    static const char *fact_tellers[] = {
-        "scientist", "historian", "journalist", "philosopher", "mathematician",
-        "engineer", "artist", "musician", "chef", "explorer",
-        "inventor", "author", "teacher", "athlete", "doctor",
-        "architect", "programmer", "activist", "diplomat", "astronaut"
-    };
+    const char *fact_teller = FACT_TELLERS[rand() % (int)(sizeof(FACT_TELLERS) / sizeof(FACT_TELLERS[0]))];
+    const char *fact_time = FACT_TIMES[rand() % (int)(sizeof(FACT_TIMES) / sizeof(FACT_TIMES[0]))];
+    const char *fact_audience = FACT_AUDIENCES[rand() % (int)(sizeof(FACT_AUDIENCES) / sizeof(FACT_AUDIENCES[0]))];
 
-    static const char *fact_times[] = {
-        "19th century", "20th century", "21st century", "ancient times", "medieval times",
-        "renaissance period", "industrial revolution", "modern era", "future era", "space age"
-    };
+    // TODO: READ -> here, below
+    // Read the whole file; one identifier per line,
+    // join them with commas,
+    // pass them to the system prompt as previous identifiers.
 
-    static const char *fact_audiences[] = {
-        "child", "teenager", "adult", "senior citizen", "student",
-        "professional", "hobbyist", "beginner", "expert", "researcher",
-        "traveler", "gamer", "reader", "writer", "thinker",
-        "dreamer", "innovator", "visionary", "leader", "explorer"
-    };
+    //
 
-    const char *fact_teller = fact_tellers[rand() % (int)(sizeof(fact_tellers) / sizeof(fact_tellers[0]))];
-    const char *fact_time = fact_times[rand() % (int)(sizeof(fact_times) / sizeof(fact_times[0]))];
-    const char *fact_audience = fact_audiences[rand() % (int)(sizeof(fact_audiences) / sizeof(fact_audiences[0]))];
+    // TODO: WRITE -> prepare_and_send_message()
+    // Read the whole file; one identifier per line,
+    // if more than 20 (=n) identifiers,
+    // remove the first (top most),
+    // write the n-1 existing identifiers,
+    // append the new/latest identifier.
+
+    const char *previous_identifiers = "";
 
     char system_prompt[MAX_SYSTEM_PROMPT_SIZE] = {0};
     size_t system_prompt_size = sizeof(system_prompt);
-    int system_prompt_res = snprintf(system_prompt, system_prompt_size, SYSTEM_INSTRUCTION_TEMPLATE, fact_teller, fact_time, fact_audience);
+    int system_prompt_res = snprintf(system_prompt, system_prompt_size, SYSTEM_INSTRUCTION_TEMPLATE, fact_teller, fact_time, fact_audience, previous_identifiers);
 
     if (system_prompt_res < 0 || system_prompt_res >= (int)system_prompt_size) {
         (void)fprintf(stderr, "%s:%d: Failed to compose system_prompt\n", __FILE__, __LINE__);
@@ -286,28 +303,22 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
     assert(is_json_response != NULL);
     assert(is_chunked != NULL);
 
-    if (header_line == NULL) {
-        (void)fprintf(stderr, "%s:%d: Invalid parameter for validate_status_line\n", __FILE__, __LINE__);
-        return -1;
-    }
-
     // NOTE: HTTP/1.X status line is different from HTTP/2 status line, so for now only HTTP/1.1 is supported.
 
     if (*status_line_accepted == false) {
-        if (strchr(header_line, ':') == NULL) {
-            if (validate_status_line(header_line) != 0) {
-                (void)fprintf(stderr, "%s:%d: Invalid status line: '%s'\n", __FILE__, __LINE__, header_line);
-                return -1;
-            }
-
-            *status_line_accepted = true;
-
-            return 0;
-        }
-        else {
+        if (strchr(header_line, ':') != NULL) {
             (void)fprintf(stderr, "%s:%d: Expected status line but found header line: '%s'\n", __FILE__, __LINE__, header_line);
             return -1;
         }
+
+        if (validate_status_line(header_line) != 0) {
+            (void)fprintf(stderr, "%s:%d: Invalid status line: '%s'\n", __FILE__, __LINE__, header_line);
+            return -1;
+        }
+
+        *status_line_accepted = true;
+
+        return 0;
     }
 
     if (strchr(header_line, ':') == NULL) {
@@ -329,16 +340,38 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
 
     lowercase_header_line[current_char] = '\0';
 
-    // TODO: Get rid of the optional whitespace after the colon in a proper way instead of expecting it to be there there.
+    char *colon_pos = strchr(lowercase_header_line, ':');
+    char *value_start_pos = NULL;
+    char *value_end_pos = NULL;
 
-    const char *content_type = "content-type: ";
-    const char *transfer_encoding = "transfer-encoding: ";
-    const char *content_length = "content-length: ";
+    for (int i = 1; i < (int)strlen(colon_pos); i++) {
+        if (isspace((unsigned char)colon_pos[i])) {
+            continue;
+        }
+        else if (value_start_pos == NULL) {
+            value_start_pos = (char *)(colon_pos + i);
+        }
+
+        value_end_pos = (char *)(colon_pos + i);
+    }
+
+    if (value_start_pos == NULL || value_end_pos == NULL) {
+        (void)fprintf(stderr, "%s:%d: Failed to find value in header line: '%s'\n", __FILE__, __LINE__, header_line);
+        return -1;
+    }
+
+    value_end_pos[1] = '\0';
+
+    const int value_len = (int)(value_end_pos - value_start_pos);
+
+    static const char *content_type = "content-type:";
+    static const char *transfer_encoding = "transfer-encoding:";
+    static const char *content_length = "content-length:";
 
     if (strncmp(lowercase_header_line, content_type, strlen(content_type)) == 0) {
-        const char *content_type_value = lowercase_header_line + strlen(content_type);
-        const char *app_json = "application/json";
-        const char *app_json_utf8 = "application/json; charset=utf-8";
+        static const char *app_json = "application/json";
+        static const char *app_json_utf8 = "application/json; charset=utf-8";
+        const char *content_type_value = value_end_pos - value_len;
 
         if (strcmp(content_type_value, app_json) != 0 && strcmp(content_type_value, app_json_utf8) != 0) {
             (void)fprintf(stderr, "%s:%d: Invalid Content-Type value: '%s'\n", __FILE__, __LINE__, content_type_value);
@@ -348,9 +381,10 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
         *is_json_response = true;
     }
     else if (strncmp(lowercase_header_line, transfer_encoding, strlen(transfer_encoding)) == 0) {
-        const char *transfer_encoding_value = lowercase_header_line + strlen(transfer_encoding);
+        static const char *chunked = "chunked";
+        const char *transfer_encoding_value = value_end_pos - value_len;
 
-        if (strcmp(transfer_encoding_value, "chunked") != 0) {
+        if (strcmp(transfer_encoding_value, chunked) != 0) {
             (void)fprintf(stderr, "%s:%d: Invalid Transfer-Encoding value: '%s'\n", __FILE__, __LINE__, transfer_encoding_value);
             return -1;
         }

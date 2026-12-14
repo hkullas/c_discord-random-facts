@@ -12,6 +12,6 @@
 #define MAX_SOURCE_SIZE 128U
 
 /** */
-int parse_payload(char *payload, char *fact_buffer, char *identifier_buffer, char *source_buffer);
+int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *source_buffer);
 
 #endif // JSON_HANDLER_H

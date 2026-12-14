@@ -15,8 +15,6 @@ int read_api_key(char *api_key, size_t size) {
         return -1;
     }
 
-    // TODO: Maybe divide into smaller functions to avoid deep nesting and improve readability?
-
     FILE *file = NULL;
 
     if (fopen_s(&file, API_KEY_FILE, "rb") != 0) {

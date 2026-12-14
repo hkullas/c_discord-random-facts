@@ -30,19 +30,25 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 
 ## Research
 
-- [TCP client](https://learn.microsoft.com/en-us/windows/win32/api/_winsock/)
+#### Project
+
+- [TCP client @Winsock](https://learn.microsoft.com/en-us/windows/win32/api/_winsock/)
 - [HTTP client](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers)
-- [C17](https://devdocs.io/c/)
-- [CRT](https://learn.microsoft.com/en-us/cpp/c-runtime-library/c-run-time-library-reference?view=msvc-180)
+  - [RFC 9110](https://www.rfc-editor.org/info/rfc9110/)
 - [BearSSL](https://www.bearssl.org/)
 - [Gemini API](https://aistudio.google.com/docs?codelanguage=rest)
 - [zserge/jsmn](https://github.com/zserge/jsmn)
 - [Discord API](https://docs.discord.com/developers/reference)
+
+#### General
+
+- [C17](https://devdocs.io/c/)
+  - [Microsoft CRT](https://learn.microsoft.com/en-us/cpp/c-runtime-library/c-run-time-library-reference?view=msvc-180)
 - [CMake](https://cmake.org/documentation/)
-- [Git](https://git-scm.com/doc)
-- [Doxygen](https://www.doxygen.nl/manual/docblocks.html)
 - [GCC](https://gcc.gnu.org/onlinedocs/gcc/Invoking-GCC.html)
 - [clangd](https://clangd.llvm.org/config.html#diagnostics)
+- [Git](https://git-scm.com/doc)
+- [Doxygen](https://www.doxygen.nl/manual/docblocks.html)
 
 ## Use of AI
 

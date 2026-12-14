@@ -60,8 +60,6 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
-    // TODO: Validate user input (only A-Z a-z 0-9)
-
     if (prepare_and_send_message(&tcp_client, api_key, subject) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to prepare and/or send message\n", __FILE__, __LINE__);
         (void)cleanup(api_key, sizeof(api_key), &tcp_client);
