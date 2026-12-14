@@ -11,17 +11,20 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 
 #include <winsock2.h>
 
-#include "api_key_handler.h"
+#include "file_handler.h"
 #include "tcp_client.h"
-#include "http_client.h"
+#include "json_handler.h"
 
 static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_client);
 
 /** */
 int main(void) {
+    srand((unsigned int)time(NULL));
+
     char api_key[API_KEY_SIZE];
 
     tcp_client_t tcp_client = {

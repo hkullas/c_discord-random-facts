@@ -21,16 +21,16 @@ add_library(
 add_executable(
     ${PROJECT_NAME}
         src/main.c
-        src/api_key_handler.c
+        src/file_handler.c
         src/tcp_client.c
         src/http_client.c
+        src/json_handler.c
 )
 
 target_include_directories(
     ${PROJECT_NAME}
         SYSTEM PRIVATE
             libs/jsmn/inc
-            libs/xml.h/inc
         PRIVATE
             inc
             inc/generated

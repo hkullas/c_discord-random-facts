@@ -4,28 +4,6 @@
 
 A simple Discord bot written in C that asks, based on the user input, random facts from the Gemini API and sends them back to the Discord channel.
 
-Previous facts are stored in a separate XML file to prevent Gemini offering the same facts about the same subject again.
-
-### Status
-
-1. Asks for a subject from the user via CLI
-2. Composes a HTTP request
-3. Sends it to the Gemini API
-4. Parses the JSON response to separate the fact, identifier and source
-5. And finally outputs those back to the CLI.
-
-### Next
-
-- Saving received identifiers (or facts as a whole?) to an XML file
-- Fetching the identifiers from the XML file for every request
-- Sending the identifiers to the Gemini API together with the subject
-
-### Open
-
-- What is the format for saving identifiers: XML, SQLite, JSON... ?
-- How many facts will be stored?
-- Can files be sent to the Gemini API?
-
 ## Purpose
 
 The three main purposes of this project are:
@@ -59,8 +37,6 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 - [BearSSL](https://www.bearssl.org/)
 - [Gemini API](https://aistudio.google.com/docs?codelanguage=rest)
 - [zserge/jsmn](https://github.com/zserge/jsmn)
-- [mrvladus/xml.h](https://github.com/mrvladus/xml.h)
-- [XML](https://www.w3schools.com/xml/default.asp)
 - [Discord API](https://docs.discord.com/developers/reference)
 - [CMake](https://cmake.org/documentation/)
 - [Git](https://git-scm.com/doc)

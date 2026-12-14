@@ -21,6 +21,7 @@
 #include "trust_anchors.h"
 
 #include "http_client.h"
+#include "json_handler.h"
 
 static int initialize_winsock(void);
 static int create_and_connect_to_socket(struct tcp_client *tcp_client);
@@ -48,8 +49,7 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         return -1;
     }
 
-    // SEEK: Does WSA need to be initialized only once per application,
-    // even if there were multiple TCP clients?
+    // SEEK: Does WSA need to be initialized only once per application, even if there were multiple TCP clients?
 
     if (initialize_winsock() != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to initialize Winsock\n", __FILE__, __LINE__);
@@ -140,8 +140,7 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
             return -1;
         }
 
-        // NOTE: Apparently could also just use br_sslio_read_all() which would handle the loop internally,
-        // but since I have already done this pre-TLS implementation...
+        // NOTE: Apparently could also just use br_sslio_read_all() which would handle the loop internally, but since I have already done this pre-TLS implementation...
 
         int res = br_sslio_read(&tcp_client->io_ctx, (recv_buffer + received_bytes), (size_t)(recv_buffer_size - received_bytes - 1));
 
@@ -224,7 +223,7 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
 
     if (tcp_client->is_connected == true && tcp_client->socket != INVALID_SOCKET) {
         if (close_socket(tcp_client->socket) != 0) {
-            (void)fprintf(stderr, "%s:%d: Failed to close socket for TCP client (%s)\n", __FILE__, __LINE__, tcp_client->address);
+            (void)fprintf(stderr, "%s:%d: Failed to close socket for TCP client\n", __FILE__, __LINE__);
             res = -1;
         }
     }
@@ -410,8 +409,7 @@ static int send_message(struct tcp_client *tcp_client, const char *request, int 
     int sent_bytes = 0;
 
     while (sent_bytes < request_size) {
-        // NOTE: Apparently could also just use br_sslio_write_all() which would handle the loop internally,
-        // but since I have already done this pre-TLS implementation...
+        // NOTE: Apparently could also just use br_sslio_write_all() which would handle the loop internally, but since I have already done this pre-TLS implementation...
 
         res = br_sslio_write(&tcp_client->io_ctx, (request + sent_bytes), (size_t)(request_size - sent_bytes));
 
