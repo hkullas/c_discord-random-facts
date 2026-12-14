@@ -40,6 +40,7 @@ text
 **Date and time**:
 **Reviewed files**:
 
+**Entry**:
 **Coding standard**:
 **Location**:
 **Issue**:
@@ -48,7 +49,7 @@ text
 
 Include the **"Standards Report"** heading, and **"Repository"**, **"Date and time"** and **"Reviewed files"** information only once.
 
-Repeat the fields from **"Coding standard"** to **"Improvements"** for each identified issue, separated by a single empty line.
+Repeat the fields from **"Entry"** to **"Improvements"** for each identified issue, separated by a single empty line.
 
 Place each field on its own line. End every field line with exactly two trailing spaces to enforce Markdown hard line breaks.
 

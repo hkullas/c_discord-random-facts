@@ -180,7 +180,7 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
         size_t chunk_len = (size_t)chunk_size;
 
         if (end == *current_pos || *end != '\0' || errno == ERANGE) {
-            (void)fprintf(stderr, "%s:%d: Invalid chunk size: %s\n", __FILE__, __LINE__, *current_pos);
+            (void)fprintf(stderr, "%s:%d: Failed to parse chunk size: %s\n", __FILE__, __LINE__, *current_pos);
             return -1;
         }
 

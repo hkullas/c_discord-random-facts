@@ -109,6 +109,7 @@ Use exactly the following template:
 **Date and time**:
 **Reviewed files**:
 
+**Entry**:
 **Classification**:
 **Location**:
 **Description**:
@@ -118,7 +119,7 @@ Use exactly the following template:
 
 Include the **"Commit Report"** heading, and **"Repository"**, **"Date and time"** and **"Reviewed files"** information only once.
 
-Repeat the fields from **"Classification"** to **"Recommendation"** for each identified issue, separated by a single empty line.
+Repeat the fields from **"Entry"** to **"Recommendation"** for each identified issue, separated by a single empty line.
 
 Place each field on its own line. End every field line with exactly two trailing spaces to enforce Markdown hard line breaks.
 

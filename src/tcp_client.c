@@ -31,6 +31,7 @@ static int set_socket_options(struct tcp_client *tcp_client);
 static int initialize_tls(struct tcp_client *tcp_client);
 
 static int send_message(struct tcp_client *tcp_client, const char *request, int request_size);
+static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *headers_received, char **current_pos, bool *is_json_response, bool *is_chunked, bool *missing_data, char *payload, bool *payload_received);
 
 static int close_socket(SOCKET socket_ctx);
 
@@ -107,7 +108,7 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
 }
 
 int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identifier_buffer, char *source_buffer) {
-    if (tcp_client == NULL) {
+    if (tcp_client == NULL || fact_buffer == NULL || identifier_buffer == NULL || source_buffer == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for receive_data\n", __FILE__, __LINE__);
         return -1;
     }
@@ -129,11 +130,7 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
     bool is_chunked = false;
     bool missing_data = false;
 
-    char *current_pos = NULL;
-
-    char separator[] = "\r\n\r\n";
-    char line_break[] = "\r\n";
-    char zero_chunk[] = "0\r\n";
+    char *current_pos = recv_buffer;
 
     char payload[MAX_RECV_PAYLOAD_SIZE] = {0};
 
@@ -149,67 +146,17 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
         int res = br_sslio_read(&tcp_client->io_ctx, (recv_buffer + received_bytes), (size_t)(recv_buffer_size - received_bytes - 1));
 
         if (res > 0) {
-            // (void)printf("Received %d bytes\n", res);
-            // (void)printf("Received data:\n%s\n", (recv_buffer + received_bytes));
+            int handle_res = handle_read(&received_bytes, res, recv_buffer, &headers_received, &current_pos, &is_json_response, &is_chunked, &missing_data, payload, &payload_received);
 
-            received_bytes += res;
-            recv_buffer[received_bytes] = '\0';
-
-            if (headers_received == false) {
-                char *headers_end = strstr(recv_buffer, separator);
-
-                if (headers_end != NULL) {
-                    headers_received = true;
-                    current_pos = recv_buffer;
-
-                    if (parse_headers(&current_pos, line_break, &is_json_response, &is_chunked) != 0) {
-                        (void)fprintf(stderr, "%s:%d: Failed to parse HTTP headers\n", __FILE__, __LINE__);
-                        return -1;
-                    }
-
-                    current_pos += strlen(line_break);
-                }
-            }
-
-            const char *received_end = recv_buffer + received_bytes;
-
-            missing_data = false;
-
-            if (headers_received == true) {
-                if (is_json_response == false) {
-                    (void)fprintf(stderr, "%s:%d: Received non-JSON response\n", __FILE__, __LINE__);
-                    return -1;
-                }
-
-                if (is_chunked == true) {
-                    if (parse_chunks(&current_pos, line_break, zero_chunk, &missing_data, received_end, payload) != 0) {
-                        (void)fprintf(stderr, "%s:%d: Failed to parse HTTP payload chunks\n", __FILE__, __LINE__);
-                        return -1;
-                    }
-                }
-                else {
-                    (void)fprintf(stderr, "%s:%d: Non-chunked responses are not supported yet\n", __FILE__, __LINE__);
-                    return -1;
-                }
-
-                if (missing_data == true) {
-                    continue;
-                }
-
-                payload_received = true;
-            }
-
-            if (payload_received == true) {
-                if (verify_end_of_data(current_pos, line_break, zero_chunk, &missing_data, received_end) != 0) {
-                    (void)fprintf(stderr, "%s:%d: Failed to verify end of HTTP payload\n", __FILE__, __LINE__);
-                    return -1;
-                }
-
-                if (missing_data == true) {
-                    continue;
-                }
-
+            if (handle_res == 0) {
                 break;
+            }
+            else if (handle_res == 1) {
+                continue;
+            }
+            else {
+                (void)fprintf(stderr, "%s:%d: Failed to handle received data\n", __FILE__, __LINE__);
+                return -1;
             }
         }
         else if (res == 0) {
@@ -504,6 +451,90 @@ static int send_message(struct tcp_client *tcp_client, const char *request, int 
 }
 
 /** */
+static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *headers_received, char **current_pos, bool *is_json_response, bool *is_chunked, bool *missing_data, char *payload, bool *payload_received) {
+    assert(received_bytes != NULL);
+    assert(res > 0);
+    assert(recv_buffer != NULL);
+    assert(headers_received != NULL);
+    assert(current_pos != NULL);
+    assert(is_json_response != NULL);
+    assert(is_chunked != NULL);
+    assert(missing_data != NULL);
+    assert(payload != NULL);
+    assert(payload_received != NULL);
+
+    static const char line_break[] = "\r\n";
+    static const char zero_chunk[] = "0\r\n";
+
+    // (void)printf("Received %d bytes\n", res);
+    // (void)printf("Received data:\n%s\n", (recv_buffer + *received_bytes));
+
+    *received_bytes += res;
+    recv_buffer[*received_bytes] = '\0';
+
+    if (*headers_received == false) {
+        static const char separator[] = "\r\n\r\n";
+
+        if (strstr(recv_buffer, separator) == NULL) {
+            return 1;
+        }
+
+        *headers_received = true;
+        *current_pos = recv_buffer;
+
+        if (parse_headers(current_pos, line_break, is_json_response, is_chunked) != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to parse HTTP headers\n", __FILE__, __LINE__);
+            return -1;
+        }
+
+        *current_pos += strlen(line_break);
+    }
+
+    const char *received_end = recv_buffer + *received_bytes;
+
+    *missing_data = false;
+
+    if (*headers_received == true) {
+        if (*is_json_response == false) {
+            (void)fprintf(stderr, "%s:%d: Received non-JSON response\n", __FILE__, __LINE__);
+            return -1;
+        }
+
+        if (*is_chunked == true) {
+            if (parse_chunks(current_pos, line_break, zero_chunk, missing_data, received_end, payload) != 0) {
+                (void)fprintf(stderr, "%s:%d: Failed to parse HTTP payload chunks\n", __FILE__, __LINE__);
+                return -1;
+            }
+        }
+        else {
+            (void)fprintf(stderr, "%s:%d: Non-chunked responses are not supported yet\n", __FILE__, __LINE__);
+            return -1;
+        }
+
+        if (*missing_data == true) {
+            return 1;
+        }
+
+        *payload_received = true;
+    }
+
+    if (*payload_received == true) {
+        if (verify_end_of_data(*current_pos, line_break, zero_chunk, missing_data, received_end) != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to verify end of HTTP payload\n", __FILE__, __LINE__);
+            return -1;
+        }
+
+        if (*missing_data == true) {
+            return 1;
+        }
+
+        return 0;
+    }
+
+    return 1;
+}
+
+/** */
 static int close_socket(SOCKET socket_ctx) {
     assert(socket_ctx != INVALID_SOCKET);
 
@@ -533,26 +564,24 @@ static int tls_read(void *ctx, unsigned char *buf, size_t len) {
         return -1;
     }
 
-    for (;;) {
-        int rlen = recv(tls_ctx->socket, (char *)buf, (int)len, 0);
+    int rlen = recv(tls_ctx->socket, (char *)buf, (int)len, 0);
 
-        if (rlen == SOCKET_ERROR) {
-            if (tls_ctx->is_shutting_down == false) {
-                (void)fprintf(stderr, "%s:%d: tls_read/recv failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
-            }
-
-            return -1;
-        }
-        else if (rlen == 0) {
-            if (tls_ctx->is_shutting_down == false) {
-                (void)fprintf(stderr, "%s:%d: tls_read/recv: connection closed by server\n", __FILE__, __LINE__);
-            }
-
-            return -1;
+    if (rlen == SOCKET_ERROR) {
+        if (tls_ctx->is_shutting_down == false) {
+            (void)fprintf(stderr, "%s:%d: tls_read/recv failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
         }
 
-        return rlen;
+        return -1;
     }
+    else if (rlen == 0) {
+        if (tls_ctx->is_shutting_down == false) {
+            (void)fprintf(stderr, "%s:%d: tls_read/recv: connection closed by server\n", __FILE__, __LINE__);
+        }
+
+        return -1;
+    }
+
+    return rlen;
 }
 
 /** */
@@ -566,18 +595,16 @@ static int tls_write(void *ctx, const unsigned char *buf, size_t len) {
         return -1;
     }
 
-    for (;;) {
-        int wlen = send(tls_ctx->socket, (const char *)buf, (int)len, 0);
+    int wlen = send(tls_ctx->socket, (const char *)buf, (int)len, 0);
 
-        if (wlen == SOCKET_ERROR) {
-            (void)fprintf(stderr, "%s:%d: tls_write/send failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
-            return -1;
-        }
-        else if (wlen == 0) {
-            (void)fprintf(stderr, "%s:%d: An unexpected error occurred in tls_write/send\n", __FILE__, __LINE__);
-            return -1;
-        }
-
-        return wlen;
+    if (wlen == SOCKET_ERROR) {
+        (void)fprintf(stderr, "%s:%d: tls_write/send failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+        return -1;
     }
+    else if (wlen == 0) {
+        (void)fprintf(stderr, "%s:%d: An unexpected error occurred in tls_write/send\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    return wlen;
 }
