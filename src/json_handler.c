@@ -53,7 +53,7 @@ int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *
                 (void)fprintf(stderr, "%s:%d: Invalid token in JSON json:\n%s\n", __FILE__, __LINE__, json);
                 continue;
             }
-            else if (jsoneq(json, &tokens[j], "text") == 0) {
+            else if (fact_found == false && jsoneq(json, &tokens[j], "text") == 0) {
                 if (token_size >= (int)MAX_TOKEN_SIZE) {
                     (void)fprintf(stderr, "%s:%d: Token exceeds maximum length of %d characters:\n%s\n", __FILE__, __LINE__, (int)(MAX_TOKEN_SIZE - 1), json);
                     return -1;
@@ -109,11 +109,6 @@ int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *
             if (text[current_char] == '\\' && text[current_char + 1] == '"') {
                 memmove(&text[current_char], &text[current_char + 1], strlen(&text[current_char + 1]) + 1);
             }
-            /*
-            else if (text[current_char] == '\\' && text[current_char + 1] == 'n') {
-                memmove(&text[current_char], &text[current_char + 2], strlen(&text[current_char + 2]) + 1);
-            }
-            */
 
             current_char++;
         }

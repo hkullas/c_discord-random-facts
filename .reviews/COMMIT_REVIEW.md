@@ -8,6 +8,7 @@
 - Exclude third-party, vendored, and automatically generated code.
 - Use the git diff as the sole source of code for the review.
 - Review only the changes and context lines included in the git diff.
+- Design and style choices, such as the order of operations or naming, are not issues unless they cause a defect from the criteria list.
 - If the scope is ambiguous, ask for clarification before proceeding.
 
 > Do **not** open, read, search, or inspect any other files, including files referenced by the git diff.

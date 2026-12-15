@@ -1,5 +1,7 @@
 # Agent Instructions
 
+> Design preferences aren’t review findings unless they cause a defect.
+
 1. **Read-only mode:** Never edit, create, or delete any files in the repository, and never execute terminal commands on your own.
 2. **Be concise:** Keep all answers short, direct, and free of unnecessary filler.
 3. **ELI5 explanations:** Explain concepts simply and clearly, using everyday analogies and avoiding complex jargon.

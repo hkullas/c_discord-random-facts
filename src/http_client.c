@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "file_handler.h"
+#include "json_handler.h"
 #include "tcp_client.h"
 
 static const char POST_REQUEST_TEMPLATE[] =
@@ -60,7 +62,7 @@ static const char SYSTEM_INSTRUCTION_TEMPLATE[] =
     "3. Provide a direct, valid URL to a credible source supporting the fact. "
     "4. Output everything on a single line, separated by spaces. "
     "5. Do not include line breaks, quotation marks, Markdown formatting, or any conversational filler. "
-    "Previous identifiers: %s. ";
+    "Previous identifiers separated by comma: %s";
 
 static const char USER_PROMPT_TEMPLATE[] = "Generate a fact about the following subject: %s";
 
@@ -86,8 +88,8 @@ static const char *FACT_AUDIENCES[] = {
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked);
 static int validate_status_line(const char *header_line);
 
-int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size) {
-    if (tcp_client == NULL || api_key == NULL || subject == NULL || request == NULL || request_size == NULL) {
+int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size, char identifiers[][MAX_IDENTIFIER_SIZE + 2U], size_t identifiers_size) {
+    if (tcp_client == NULL || api_key == NULL || subject == NULL || request == NULL || request_size == NULL || identifiers == NULL || identifiers_size == 0U) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for compose_http_request\n", __FILE__, __LINE__);
         return -1;
     }
@@ -114,21 +116,30 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
     const char *fact_time = FACT_TIMES[rand() % (int)(sizeof(FACT_TIMES) / sizeof(FACT_TIMES[0]))];
     const char *fact_audience = FACT_AUDIENCES[rand() % (int)(sizeof(FACT_AUDIENCES) / sizeof(FACT_AUDIENCES[0]))];
 
-    // TODO: READ -> here, below
-    // Read the whole file; one identifier per line,
-    // join them with commas,
-    // pass them to the system prompt as previous identifiers.
+    char previous_identifiers[MAX_IDENTIFIERS * (MAX_IDENTIFIER_SIZE + 2U)] = {0};
+    size_t previous_identifiers_size = sizeof(previous_identifiers);
 
-    //
+    if (get_fact_identifiers(identifiers, identifiers_size) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to get fact identifiers\n", __FILE__, __LINE__);
+        return -1;
+    }
 
-    // TODO: WRITE -> prepare_and_send_message()
-    // Read the whole file; one identifier per line,
-    // if more than 20 (=n) identifiers,
-    // remove the first (top most),
-    // write the n-1 existing identifiers,
-    // append the new/latest identifier.
+    for (int i = 0; i < (int)MAX_IDENTIFIERS; i++) {
+        if (identifiers[i][0] == '\0') {
+            break;
+        }
+        else if (i > 0) {
+            if (strncat_s(previous_identifiers, previous_identifiers_size, ",", previous_identifiers_size - strlen(previous_identifiers) - 1) != 0) {
+                (void)fprintf(stderr, "%s:%d: Failed to concatenate comma to previous_identifiers: %s\n", __FILE__, __LINE__, previous_identifiers);
+                return -1;
+            }
+        }
 
-    const char *previous_identifiers = "";
+        if (strncat_s(previous_identifiers, previous_identifiers_size, identifiers[i], sizeof(identifiers[i])) != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to concatenate identifier to previous_identifiers: %s\n", __FILE__, __LINE__, previous_identifiers);
+            return -1;
+        }
+    }
 
     char system_prompt[MAX_SYSTEM_PROMPT_SIZE] = {0};
     size_t system_prompt_size = sizeof(system_prompt);

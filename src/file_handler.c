@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "json_handler.h"
+
 int read_api_key(char *api_key, size_t size) {
     if (api_key == NULL || size <= 1U || size > INT_MAX) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for read_api_key\n", __FILE__, __LINE__);
@@ -93,6 +95,111 @@ int cleanup_api_key(char *api_key, size_t size) {
 
     for (size_t i = 0; i < size; i++) {
         volatile_api_key[i] = '\0';
+    }
+
+    return 0;
+}
+
+int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t identifiers_size) {
+    if (identifiers == NULL || identifiers_size == 0U) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for get_fact_identifiers\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    FILE *file = NULL;
+
+    if (fopen_s(&file, IDENTIFIERS_FILE, "r") != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to open identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+        return -1;
+    }
+
+    for (int i = 0; i < (int)identifiers_size; i++) {
+        if (fgets(identifiers[i], sizeof(identifiers[i]), file) == NULL) {
+            if (feof(file)) {
+                break;
+            }
+            else {
+                (void)fprintf(stderr, "%s:%d: Error reading identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+                (void)fclose(file);
+                return -1;
+            }
+        }
+
+        size_t len = strlen(identifiers[i]);
+
+        if (len == 1 && identifiers[i][0] == '\n') {
+            break;
+        }
+        else if (len > 0 && identifiers[i][len - 1] == '\n') {
+            identifiers[i][len - 1] = '\0';
+        }
+        else {
+            (void)fprintf(stderr, "%s:%d: An unexpected error occurred: %s\n", __FILE__, __LINE__, identifiers[i]);
+            (void)fclose(file);
+            return -1;
+        }
+    }
+
+    if (fclose(file) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to close identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+        return -1;
+    }
+
+    return 0;
+}
+
+int write_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t identifiers_size, char *identifier_buffer) {
+    if (identifiers == NULL || identifiers_size == 0U || identifier_buffer == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for write_fact_identifiers\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    FILE *file = NULL;
+
+    if (fopen_s(&file, IDENTIFIERS_FILE, "w") != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to open identifiers file for writing: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+        return -1;
+    }
+
+    int items = 0;
+
+    for (int i = 0; i < (int)identifiers_size; i++) {
+        if (identifiers[i][0] == '\0') {
+            break;
+        }
+
+        items++;
+    }
+
+    const int start_index = items < (int)identifiers_size ? 0 : 1;
+
+    for (int j = start_index; j < items; j++) {
+        if (strchr(identifiers[j], '"') != NULL) {
+            (void)fprintf(stderr, "%s:%d: Invalid identifier containing double quotes: %s\n", __FILE__, __LINE__, identifiers[j]);
+            (void)fclose(file);
+            return -1;
+        }
+        else if (fprintf(file, "%s\n", identifiers[j]) < 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to write identifier to identifiers file: %s\n", __FILE__, __LINE__, identifiers[j]);
+            (void)fclose(file);
+            return -1;
+        }
+    }
+
+    if (strchr(identifier_buffer, '"') != NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid identifier containing double quotes: %s\n", __FILE__, __LINE__, identifier_buffer);
+        (void)fclose(file);
+        return -1;
+    }
+    else if (fprintf(file, "%s\n", identifier_buffer) < 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to write identifier to identifiers file: %s\n", __FILE__, __LINE__, identifier_buffer);
+        (void)fclose(file);
+        return -1;
+    }
+
+    if (fclose(file) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to close identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+        return -1;
     }
 
     return 0;

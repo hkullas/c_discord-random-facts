@@ -49,7 +49,7 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         return -1;
     }
 
-    // SEEK: Does WSA need to be initialized only once per application, even if there were multiple TCP clients?
+    // TODO: Does WSA need to be initialized only once per application, even if there were multiple TCP clients?
 
     if (initialize_winsock() != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to initialize Winsock\n", __FILE__, __LINE__);
@@ -81,8 +81,8 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
     return 0;
 }
 
-int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key, const char *subject) {
-    if (tcp_client == NULL || api_key == NULL || subject == NULL) {
+int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key, const char *subject, char identifiers[][MAX_IDENTIFIER_SIZE + 2U], size_t identifiers_size) {
+    if (tcp_client == NULL || api_key == NULL || subject == NULL || identifiers == NULL || identifiers_size == 0U) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for prepare_and_send_message\n", __FILE__, __LINE__);
         return -1;
     }
@@ -92,14 +92,14 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
     }
 
     char request[MAX_REQUEST_SIZE] = {0};
-    int request_capacity = (int)sizeof(request);
+    int request_size = (int)sizeof(request);
 
-    if (compose_http_request(tcp_client, api_key, subject, request, &request_capacity) != 0) {
+    if (compose_http_request(tcp_client, api_key, subject, request, &request_size, identifiers, identifiers_size) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to create HTTP request\n", __FILE__, __LINE__);
         return -1;
     }
 
-    if (send_message(tcp_client, request, request_capacity) != 0) {
+    if (send_message(tcp_client, request, request_size) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to send message\n", __FILE__, __LINE__);
         return -1;
     }
@@ -344,7 +344,7 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
         return -1;
     }
 
-    // HIGH! Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
+    // TODO: Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
 
     assert(*socket_ctx != INVALID_SOCKET);
 
@@ -401,7 +401,7 @@ static int send_message(struct tcp_client *tcp_client, const char *request, int 
 
     // (void)printf("Sending to: %s:%s", tcp_client->address, tcp_client->port);
     // (void)printf("Sending %d bytes\n", request_size);
-    // (void)printf("Sending data:\n%s\n", request);
+    // (void)printf("Sending data:\n%s\n\n", request);
 
     int res = 0;
     int sent_bytes = 0;
@@ -463,7 +463,7 @@ static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *he
     static const char zero_chunk[] = "0\r\n";
 
     // (void)printf("Received %d bytes\n", res);
-    // (void)printf("Received data:\n%s\n", (recv_buffer + *received_bytes));
+    // (void)printf("Received data:\n%s\n\n", (recv_buffer + *received_bytes));
 
     *received_bytes += res;
     recv_buffer[*received_bytes] = '\0';

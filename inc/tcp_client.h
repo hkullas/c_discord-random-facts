@@ -14,12 +14,15 @@
 #define MAX_RECV_PAYLOAD_SIZE 2048U
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include <bearssl.h>
 #include <winsock2.h>
 
 #include "bearssl_ssl.h"
 #include "bearssl_x509.h"
+
+#include "json_handler.h"
 
 /** */
 typedef struct tcp_client {
@@ -39,7 +42,7 @@ typedef struct tcp_client {
 int setup_tcp_connection(struct tcp_client *tcp_client);
 
 /** */
-int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key, const char *subject);
+int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key, const char *subject, char identifiers[][MAX_IDENTIFIER_SIZE + 2U], size_t identifiers_size);
 
 /** */
 int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identifier_buffer, char *source_buffer);

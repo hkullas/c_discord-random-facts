@@ -4,6 +4,7 @@
 
 - Review only repository-maintained code files (e.g. `*.md` files are excluded).
 - Exclude third-party, vendored, and automatically generated code.
+- Design and style choices, such as the order of operations or naming, are not issues unless they cause a defect from the standards list.
 
 > Do **not** open, read, search, or inspect any other files.
 

@@ -60,7 +60,10 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
-    if (prepare_and_send_message(&tcp_client, api_key, subject) != 0) {
+    char identifiers[MAX_IDENTIFIERS][MAX_IDENTIFIER_SIZE + 2U] = {0};
+    size_t identifiers_size = sizeof(identifiers) / sizeof(identifiers[0]);
+
+    if (prepare_and_send_message(&tcp_client, api_key, subject, identifiers, identifiers_size) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to prepare and/or send message\n", __FILE__, __LINE__);
         (void)cleanup(api_key, sizeof(api_key), &tcp_client);
         return EXIT_FAILURE;
@@ -76,9 +79,15 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
-    (void)fprintf(stdout, "Fact: %s\n", fact_buffer);
-    (void)fprintf(stdout, "Identifier: %s\n", identifier_buffer);
-    (void)fprintf(stdout, "Source: %s\n", source_buffer);
+    // (void)fprintf(stdout, "Fact: %s\n", fact_buffer);
+    // (void)fprintf(stdout, "Identifier: %s\n", identifier_buffer);
+    // (void)fprintf(stdout, "Source: %s\n", source_buffer);
+
+    if (write_fact_identifiers(identifiers, identifiers_size, identifier_buffer) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to write fact identifiers\n", __FILE__, __LINE__);
+        (void)cleanup(api_key, sizeof(api_key), &tcp_client);
+        return EXIT_FAILURE;
+    }
 
     if (cleanup(api_key, sizeof(api_key), &tcp_client) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to do a full clean up\n", __FILE__, __LINE__);

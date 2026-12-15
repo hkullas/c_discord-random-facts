@@ -5,6 +5,9 @@
 #ifndef HTTP_CLIENT_H
 #define HTTP_CLIENT_H
 
+#include <stddef.h>
+
+#include "json_handler.h"
 #include "tcp_client.h"
 
 #define MAX_REQUEST_SIZE 4096U
@@ -18,7 +21,7 @@
 #define MAX_HEADER_SIZE 256U
 
 /** */
-int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size);
+int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size, char identifiers[][MAX_IDENTIFIER_SIZE + 2U], size_t identifiers_size);
 
 /** */
 int parse_headers(char **current_pos, const char *line_break, bool *is_json_response, bool *is_chunked);

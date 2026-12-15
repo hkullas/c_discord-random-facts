@@ -7,13 +7,24 @@
 
 #include <stddef.h>
 
+#include "json_handler.h"
+
 #define API_KEY_FILE ".secrets/api_key.txt"
 #define API_KEY_SIZE 128U
+
+#define IDENTIFIERS_FILE ".secrets/identifiers.txt"
+#define MAX_IDENTIFIERS 10U
 
 /** */
 int read_api_key(char *api_key, size_t size);
 
 /** */
 int cleanup_api_key(char *api_key, size_t size);
+
+/** */
+int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t identifiers_size);
+
+/** */
+int write_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t identifiers_size, char *identifier_buffer);
 
 #endif
