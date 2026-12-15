@@ -9,7 +9,8 @@
 
 #include "json_handler.h"
 
-#define API_KEY_FILE ".secrets/api_key.txt"
+#define D_TOKEN_FILE ".secrets/d_token.txt"
+#define G_API_KEY_FILE ".secrets/g_api_key.txt"
 #define API_KEY_SIZE 128U
 
 #define TEMP_IDENTIFIERS_FILE ".secrets/.temp_identifiers.txt"

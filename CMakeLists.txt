@@ -25,6 +25,7 @@ add_executable(
         src/tcp_client.c
         src/http_client.c
         src/json_handler.c
+        src/websocket_client.c
 )
 
 target_include_directories(

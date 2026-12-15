@@ -21,8 +21,8 @@ int read_api_key(char *api_key, size_t size) {
 
     FILE *file = NULL;
 
-    if (fopen_s(&file, API_KEY_FILE, "rb") != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to open API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+    if (fopen_s(&file, G_API_KEY_FILE, "rb") != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to open API key file: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
         return -1;
     }
 
@@ -33,7 +33,7 @@ int read_api_key(char *api_key, size_t size) {
 
         if (c == EOF) {
             if (!feof(file)) {
-                (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+                (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
                 (void)fclose(file);
                 (void)cleanup_api_key(api_key, size);
                 return -1;
@@ -65,7 +65,7 @@ int read_api_key(char *api_key, size_t size) {
             return -1;
         }
         else if (next_c == EOF && ferror(file)) {
-            (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+            (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
             (void)fclose(file);
             (void)cleanup_api_key(api_key, size);
             return -1;
@@ -73,13 +73,13 @@ int read_api_key(char *api_key, size_t size) {
     }
 
     if (fclose(file) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to close API key file: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+        (void)fprintf(stderr, "%s:%d: Failed to close API key file: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
         (void)cleanup_api_key(api_key, size);
         return -1;
     }
 
     if (api_key[0] == '\0') {
-        (void)fprintf(stderr, "%s:%d: API key file is empty: %s\n", __FILE__, __LINE__, API_KEY_FILE);
+        (void)fprintf(stderr, "%s:%d: API key file is empty: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
         (void)cleanup_api_key(api_key, size);
         return -1;
     }

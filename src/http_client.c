@@ -15,7 +15,20 @@
 #include "json_handler.h"
 #include "tcp_client.h"
 
-static const char POST_REQUEST_TEMPLATE[] =
+/*
+static const char D_POST_REQUEST_TEMPLATE[] =
+    "POST /api/v10/channels/%s/messages HTTP/1.1\r\n"
+    "Host: discord.com\r\n"
+    "Authorization: Bot %s\r\n"
+    "User-Agent: DiscordBot (https://github.com/hkullas/c_discord-random-facts, 0.1)\r\n"
+    "Content-Type: application/json\r\n"
+    "Content-Length: %d\r\n"
+    "Connection: close\r\n"
+    "\r\n"
+    "{\"content\":\"%d\"}";
+*/
+
+static const char G_POST_REQUEST_TEMPLATE[] =
     "POST /v1/models/gemini-3.1-flash-lite:generateContent HTTP/1.1\r\n"
     "Host: %s\r\n"
     "x-goog-api-key: %s\r\n"
@@ -26,7 +39,7 @@ static const char POST_REQUEST_TEMPLATE[] =
     "\r\n"
     "%s";
 
-static const char PAYLOAD_TEMPLATE[] =
+static const char G_PAYLOAD_TEMPLATE[] =
     "{"
         "\"system_instruction\":{"
             "\"parts\":[{"
@@ -52,7 +65,7 @@ static const char PAYLOAD_TEMPLATE[] =
         "}"
     "}";
 
-static const char SYSTEM_INSTRUCTION_TEMPLATE[] =
+static const char G_SYSTEM_INSTRUCTION_TEMPLATE[] =
     "You are a fact generator. Provide one interesting fact of a chosen subject, written in 5 sentences. "
     "The fact must NOT be a common knowledge fact, and it must be true in current year. "
     "Write the fact as if you were a %s from %s telling it to a %s. Introduce yourself, say from which era you are from and tell the premise first before giving the fact. "
@@ -64,7 +77,7 @@ static const char SYSTEM_INSTRUCTION_TEMPLATE[] =
     "5. Do not include line breaks, quotation marks, Markdown formatting, or any conversational filler. "
     "Previous identifiers separated by comma: %s";
 
-static const char USER_PROMPT_TEMPLATE[] = "Generate a fact about the following subject: %s";
+static const char G_USER_PROMPT_TEMPLATE[] = "Generate a fact about the following subject: %s";
 
 static const char *FACT_TELLERS[] = {
     "scientist", "historian", "journalist", "philosopher", "mathematician",
@@ -105,7 +118,7 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
 
     char user_prompt[MAX_USER_PROMPT_SIZE] = {0};
     size_t user_prompt_size = sizeof(user_prompt);
-    int user_prompt_res = snprintf(user_prompt, user_prompt_size, USER_PROMPT_TEMPLATE, subject);
+    int user_prompt_res = snprintf(user_prompt, user_prompt_size, G_USER_PROMPT_TEMPLATE, subject);
 
     if (user_prompt_res < 0 || user_prompt_res >= (int)user_prompt_size) {
         (void)fprintf(stderr, "%s:%d: Failed to compose user_prompt\n", __FILE__, __LINE__);
@@ -143,7 +156,7 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
 
     char system_prompt[MAX_SYSTEM_PROMPT_SIZE] = {0};
     size_t system_prompt_size = sizeof(system_prompt);
-    int system_prompt_res = snprintf(system_prompt, system_prompt_size, SYSTEM_INSTRUCTION_TEMPLATE, fact_teller, fact_time, fact_audience, previous_identifiers);
+    int system_prompt_res = snprintf(system_prompt, system_prompt_size, G_SYSTEM_INSTRUCTION_TEMPLATE, fact_teller, fact_time, fact_audience, previous_identifiers);
 
     if (system_prompt_res < 0 || system_prompt_res >= (int)system_prompt_size) {
         (void)fprintf(stderr, "%s:%d: Failed to compose system_prompt\n", __FILE__, __LINE__);
@@ -152,14 +165,14 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
 
     char payload[MAX_REQ_PAYLOAD_SIZE] = {0};
     size_t payload_size = sizeof(payload);
-    int payload_res = snprintf(payload, payload_size, PAYLOAD_TEMPLATE, system_prompt, user_prompt);
+    int payload_res = snprintf(payload, payload_size, G_PAYLOAD_TEMPLATE, system_prompt, user_prompt);
 
     if (payload_res < 0 || payload_res >= (int)payload_size) {
         (void)fprintf(stderr, "%s:%d: Failed to compose payload\n", __FILE__, __LINE__);
         return -1;
     }
 
-    int request_res = snprintf(request, MAX_REQUEST_SIZE, POST_REQUEST_TEMPLATE, hostname, api_key, (int)strlen(payload), payload);
+    int request_res = snprintf(request, MAX_REQUEST_SIZE, G_POST_REQUEST_TEMPLATE, hostname, api_key, (int)strlen(payload), payload);
 
     if (request_res < 0 || request_res >= (int)MAX_REQUEST_SIZE) {
         (void)fprintf(stderr, "%s:%d: Failed to compose request\n", __FILE__, __LINE__);

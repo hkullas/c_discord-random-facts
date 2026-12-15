@@ -18,6 +18,7 @@
 #include "file_handler.h"
 #include "tcp_client.h"
 #include "json_handler.h"
+#include "websocket_client.h"
 
 static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_client);
 
@@ -88,6 +89,8 @@ int main(void) {
         (void)cleanup(api_key, sizeof(api_key), &tcp_client);
         return EXIT_FAILURE;
     }
+
+    (void)temp();
 
     if (cleanup(api_key, sizeof(api_key), &tcp_client) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to do a full clean up\n", __FILE__, __LINE__);

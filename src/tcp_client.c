@@ -49,7 +49,7 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         return -1;
     }
 
-    // TODO: Does WSA need to be initialized only once per application, even if there were multiple TCP clients?
+    // TODO: Only one Winsock initialization per program, need to move this to main.c instead.
 
     if (initialize_winsock() != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to initialize Winsock\n", __FILE__, __LINE__);
