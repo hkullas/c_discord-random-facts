@@ -8,7 +8,7 @@ A simple Discord bot written in C that asks, based on the user input, random fac
 
 The three main purposes of this project are:
 
-1. to learn more about `TCP (Winsock)`, `HTTP (1.1)` and `WebSocket` client implementations in C
+1. to learn more about `TCP (Winsock)`, `HTTP/1.1` and `WebSocket` client implementations in C
 2. to compare different review processes; periodic [repository reviews](.reviews/STANDARDS_REVIEW.md) and stricter [pre-commit reviews](.reviews/COMMIT_REVIEW.md)
 3. to learn about `TLS` on the client side
 
