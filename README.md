@@ -37,8 +37,9 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 - [HTTP client](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers)
   - [RFC 9110](https://www.rfc-editor.org/info/rfc9110/)
   - [RFC 9112](https://www.rfc-editor.org/info/rfc9112/)
-- [WebSocket client](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket)
+- [WebSocket client](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API)
   - [RFC 6455](https://www.rfc-editor.org/info/rfc6455/)
+  - [Protocol Upgrade](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Protocol_upgrade_mechanism)
 
 #### Additional
 
