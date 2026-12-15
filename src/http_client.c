@@ -124,7 +124,7 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         return -1;
     }
 
-    for (int i = 0; i < (int)MAX_IDENTIFIERS; i++) {
+    for (int i = 0; i < (int)identifiers_size; i++) {
         if (identifiers[i][0] == '\0') {
             break;
         }

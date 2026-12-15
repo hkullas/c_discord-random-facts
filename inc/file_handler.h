@@ -12,6 +12,7 @@
 #define API_KEY_FILE ".secrets/api_key.txt"
 #define API_KEY_SIZE 128U
 
+#define TEMP_IDENTIFIERS_FILE ".secrets/.temp_identifiers.txt"
 #define IDENTIFIERS_FILE ".secrets/identifiers.txt"
 #define MAX_IDENTIFIERS 10U
 

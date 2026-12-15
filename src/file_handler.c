@@ -5,6 +5,7 @@
 #include "file_handler.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -107,10 +108,24 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
     }
 
     FILE *file = NULL;
+    errno = 0;
 
     if (fopen_s(&file, IDENTIFIERS_FILE, "r") != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to open identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
-        return -1;
+        if (errno != ENOENT) {
+            (void)fprintf(stderr, "%s:%d: Failed to open identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+            return -1;
+        }
+
+        if (fopen_s(&file, IDENTIFIERS_FILE, "w") != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to create identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+            return -1;
+        }
+
+        if (fprintf(file, "\n") < 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to write to identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+            (void)fclose(file);
+            return -1;
+        }
     }
 
     for (int i = 0; i < (int)identifiers_size; i++) {
@@ -118,8 +133,13 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
             if (feof(file)) {
                 break;
             }
-            else {
+            else if (ferror(file)) {
                 (void)fprintf(stderr, "%s:%d: Error reading identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+                (void)fclose(file);
+                return -1;
+            }
+            else {
+                (void)fprintf(stderr, "%s:%d: Unexpected error reading identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
                 (void)fclose(file);
                 return -1;
             }
@@ -127,16 +147,14 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
 
         size_t len = strlen(identifiers[i]);
 
-        if (len == 1 && identifiers[i][0] == '\n') {
+        if (identifiers[i][0] == '\0') {
             break;
+        }
+        else if (len == 1 && identifiers[i][0] == '\n') {
+            continue;
         }
         else if (len > 0 && identifiers[i][len - 1] == '\n') {
             identifiers[i][len - 1] = '\0';
-        }
-        else {
-            (void)fprintf(stderr, "%s:%d: An unexpected error occurred: %s\n", __FILE__, __LINE__, identifiers[i]);
-            (void)fclose(file);
-            return -1;
         }
     }
 
@@ -156,8 +174,8 @@ int write_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t i
 
     FILE *file = NULL;
 
-    if (fopen_s(&file, IDENTIFIERS_FILE, "w") != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to open identifiers file for writing: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+    if (fopen_s(&file, TEMP_IDENTIFIERS_FILE, "w") != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to open identifiers file for writing: %s\n", __FILE__, __LINE__, TEMP_IDENTIFIERS_FILE);
         return -1;
     }
 
@@ -175,9 +193,7 @@ int write_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t i
 
     for (int j = start_index; j < items; j++) {
         if (strchr(identifiers[j], '"') != NULL) {
-            (void)fprintf(stderr, "%s:%d: Invalid identifier containing double quotes: %s\n", __FILE__, __LINE__, identifiers[j]);
-            (void)fclose(file);
-            return -1;
+            continue;
         }
         else if (fprintf(file, "%s\n", identifiers[j]) < 0) {
             (void)fprintf(stderr, "%s:%d: Failed to write identifier to identifiers file: %s\n", __FILE__, __LINE__, identifiers[j]);
@@ -186,19 +202,26 @@ int write_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t i
         }
     }
 
-    if (strchr(identifier_buffer, '"') != NULL) {
-        (void)fprintf(stderr, "%s:%d: Invalid identifier containing double quotes: %s\n", __FILE__, __LINE__, identifier_buffer);
-        (void)fclose(file);
-        return -1;
-    }
-    else if (fprintf(file, "%s\n", identifier_buffer) < 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to write identifier to identifiers file: %s\n", __FILE__, __LINE__, identifier_buffer);
-        (void)fclose(file);
-        return -1;
+    if (strchr(identifier_buffer, '"') == NULL) {
+        if (fprintf(file, "%s\n", identifier_buffer) < 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to write identifier to identifiers file: %s\n", __FILE__, __LINE__, identifier_buffer);
+            (void)fclose(file);
+            return -1;
+        }
     }
 
     if (fclose(file) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to close identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+        (void)fprintf(stderr, "%s:%d: Failed to close identifiers file: %s\n", __FILE__, __LINE__, TEMP_IDENTIFIERS_FILE);
+        return -1;
+    }
+
+    if (remove(IDENTIFIERS_FILE) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to remove identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+        return -1;
+    }
+
+    if (rename(TEMP_IDENTIFIERS_FILE, IDENTIFIERS_FILE) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to rename temporary identifiers file to identifiers file: %s\n", __FILE__, __LINE__, TEMP_IDENTIFIERS_FILE);
         return -1;
     }
 

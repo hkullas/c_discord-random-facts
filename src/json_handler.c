@@ -109,6 +109,9 @@ int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *
             if (text[current_char] == '\\' && text[current_char + 1] == '"') {
                 memmove(&text[current_char], &text[current_char + 1], strlen(&text[current_char + 1]) + 1);
             }
+            else if (text[current_char] == '\\' && text[current_char + 1] == 'n') {
+                memmove(&text[current_char], &text[current_char + 2], strlen(&text[current_char + 2]) + 1);
+            }
 
             current_char++;
         }
