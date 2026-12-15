@@ -32,7 +32,7 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 
 #### Focus
 
-- [TCP client @Winsock](https://learn.microsoft.com/en-us/windows/win32/api/_winsock/)
+- [TCP client (Winsock)](https://learn.microsoft.com/en-us/windows/win32/api/_winsock/)
   - [RFC 9293](https://www.rfc-editor.org/info/rfc9293/)
 - [HTTP client](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers)
   - [RFC 9110](https://www.rfc-editor.org/info/rfc9110/)
