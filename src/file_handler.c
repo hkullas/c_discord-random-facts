@@ -7,6 +7,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -108,6 +109,7 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
     }
 
     FILE *file = NULL;
+    bool file_created = false;
     errno = 0;
 
     if (fopen_s(&file, IDENTIFIERS_FILE, "r") != 0) {
@@ -126,10 +128,28 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
             (void)fclose(file);
             return -1;
         }
+
+        if (fclose(file) != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to close identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+            return -1;
+        }
+
+        file_created = true;
     }
 
+    if (file_created == true) {
+        if (fopen_s(&file, IDENTIFIERS_FILE, "r") != 0) {
+            (void)fprintf(stderr, "%s:%d: Failed to open identifiers file for reading: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
+            return -1;
+        }
+    }
+
+    size_t current_index = 0;
+
     for (int i = 0; i < (int)identifiers_size; i++) {
-        if (fgets(identifiers[i], sizeof(identifiers[i]), file) == NULL) {
+        char temp_identifier[sizeof(identifiers[i])] = {0};
+
+        if (fgets(temp_identifier, sizeof(identifiers[i]), file) == NULL) {
             if (feof(file)) {
                 break;
             }
@@ -145,16 +165,23 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
             }
         }
 
-        size_t len = strlen(identifiers[i]);
+        size_t len = strlen(temp_identifier);
 
-        if (identifiers[i][0] == '\0') {
+        if (temp_identifier[0] == '\0') {
             break;
         }
-        else if (len == 1 && identifiers[i][0] == '\n') {
+        else if (len == 1 && temp_identifier[0] == '\n') {
             continue;
         }
-        else if (len > 0 && identifiers[i][len - 1] == '\n') {
-            identifiers[i][len - 1] = '\0';
+        else if (len > 0 && temp_identifier[len - 1] == '\n') {
+            if (snprintf(identifiers[current_index], sizeof(identifiers[current_index]), "%s", temp_identifier) < 0) {
+                (void)fprintf(stderr, "%s:%d: Failed to copy identifier to identifiers array\n", __FILE__, __LINE__);
+                (void)fclose(file);
+                return -1;
+            }
+
+            identifiers[current_index][len - 1] = '\0';
+            current_index++;
         }
     }
 
