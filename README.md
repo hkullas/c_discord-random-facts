@@ -8,9 +8,9 @@ A simple Discord bot written in C that asks, based on the user input, random fac
 
 The three main purposes of this project are:
 
-1. to learn more about TCP (Winsock), HTTP and WebSocket client implementations in C
+1. to learn more about `TCP (Winsock)`, `HTTP (1.1)` and `WebSocket` client implementations in C
 2. to compare different review processes; periodic [repository reviews](.reviews/STANDARDS_REVIEW.md) and stricter [pre-commit reviews](.reviews/COMMIT_REVIEW.md)
-3. to learn about TLS on the client side
+3. to learn about `TLS` on the client side
 
 ## Standards
 
@@ -43,8 +43,8 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 #### Additional
 
 - [BearSSL](https://www.bearssl.org/)
-- [Gemini API](https://aistudio.google.com/docs?codelanguage=rest)
 - [zserge/jsmn](https://github.com/zserge/jsmn)
+- [Gemini API](https://aistudio.google.com/docs?codelanguage=rest)
 - [Discord API](https://docs.discord.com/developers/reference)
 
 #### General
