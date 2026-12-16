@@ -4,6 +4,10 @@
 
 A simple Discord bot written in C that asks, based on the user input, random facts from the Gemini API and sends them back to the Discord channel.
 
+##### TODO
+
+__WebSocket connection and for the bot to listen for commands in the Discord channel.__
+
 ## Purpose
 
 The three main purposes of this project are:
@@ -18,15 +22,15 @@ The three main purposes of this project are:
 
 Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is used as a coding guideline:
 
-1. Return values must be checked and handled appropriately
-2. Parameters must be validated in public functions
-3. All loops must have a fixed upper-bound
-4. No dynamic memory allocation after initialization
-5. No recursive functions
-6. Assertions are used to validate assumptions in private functions
-7. Simple control flow
-8. Avoid excessive nesting
-9. Data objects must be declared in the smallest possible scope
+1. **Return values** must be **checked and handled** appropriately
+2. **Parameters** must be **validated** in public functions
+3. **All loops** must have a **fixed upper-bound**
+4. **No dynamic memory allocation** after initialization
+5. **No recursive functions**
+6. **Assertions** are used to **validate assumptions** in private functions
+7. **Simple control flow**
+8. **Avoid excessive nesting**
+9. **Data objects** must be **declared** in the **smallest possible scope**
 
 ## Research
 
