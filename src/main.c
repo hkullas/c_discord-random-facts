@@ -36,7 +36,10 @@ static void wsa_cleanup(void);
 
 /* ===== PUBLIC FUNCTIONS ================================================== */
 
-/** */
+/**
+ * @brief Entry point of the program.
+ * @return Exit status code.
+ */
 int main(void) {
 
     // =====
@@ -54,7 +57,10 @@ int main(void) {
 
 /* ===== PRIVATE FUNCTIONS ================================================== */
 
-/** */
+/**
+ * @brief Runs the main logic of the program.
+ * @return Exit status code.
+ */
 static int run(void) {
 
     // =====
@@ -277,7 +283,13 @@ static int run(void) {
     return APP_OK;
 }
 
-/** */
+/**
+ * @brief Cleans up the TCP client and erases the API key, then shuts down Winsock once no clients remain connected.
+ * @param[in,out] api_key Pointer to the API key buffer; its contents are erased.
+ * @param[in] api_key_size Size of the API key buffer.
+ * @param[in,out] tcp_client Pointer to the TCP client structure; its connection state is reset.
+ * @return 0 on success, -1 on failure.
+ */
 static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_client) {
     assert(api_key != NULL);
     assert(api_key_size > 0U);
@@ -319,7 +331,9 @@ static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_cl
     return res;
 }
 
-/** */
+/**
+ * @brief Shuts down Winsock and marks it as uninitialized.
+ */
 static void wsa_cleanup(void) {
     // NOTE: No harm done even if this has been called before, so no need for assertions.
 

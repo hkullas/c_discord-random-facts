@@ -160,7 +160,13 @@ int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *
 
 /* ===== PRIVATE FUNCTIONS ================================================== */
 
-/** */
+/**
+ * @brief Compares a JSON token's text with a string for equality.
+ * @param[in] json JSON text the token refers to.
+ * @param[in] tok Token to compare.
+ * @param[in] s Null-terminated string to compare against.
+ * @return 0 if the token is a string equal to s, -1 otherwise.
+ */
 static int jsoneq(const char *json, jsmntok_t *tok, const char *s) {
     // NOTE: This function is adapted from the jsmn library's example code.
 

@@ -291,7 +291,11 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
 
 /* ===== PRIVATE FUNCTIONS ================================================== */
 
-/** */
+/**
+ * @brief Resolves the server address, creates a socket and connects it to the server.
+ * @param[in,out] tcp_client Client whose socket and connection state are set on success.
+ * @return 0 on success, -1 on failure.
+ */
 static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
     assert(tcp_client->address != NULL);
     assert(tcp_client->port != NULL);
@@ -343,7 +347,13 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
     return 0;
 }
 
-/** */
+/**
+ * @brief Resolves the server hostname and port into a list of socket addresses.
+ * @param[in] address Hostname or IP address of the server.
+ * @param[in] port Port number of the server.
+ * @param[out] address_list Receives the list of resolved addresses; free with freeaddrinfo().
+ * @return 0 on success, -1 on failure.
+ */
 static int get_address_list(const char *address, const char *port, struct addrinfo **address_list) {
     assert(address != NULL);
     assert(port != NULL);
@@ -375,7 +385,12 @@ static int get_address_list(const char *address, const char *port, struct addrin
     return 0;
 }
 
-/** */
+/**
+ * @brief Creates a socket matching the family, type and protocol of an address.
+ * @param[in] current_addr Address whose properties the socket is created with.
+ * @param[out] socket_ctx Receives the newly created socket.
+ * @return 0 on success, -1 on failure.
+ */
 static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx) {
     assert(current_addr != NULL);
     assert(*socket_ctx == INVALID_SOCKET);
@@ -395,7 +410,12 @@ static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx) {
     return 0;
 }
 
-/** */
+/**
+ * @brief Connects an existing socket to the given address.
+ * @param[in] current_addr Address of the server to connect to.
+ * @param[in] socket_ctx Socket to connect.
+ * @return 0 on success, -1 on failure.
+ */
 static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) {
     assert(current_addr != NULL);
     assert(*socket_ctx != INVALID_SOCKET);
@@ -415,7 +435,11 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
     return 0;
 }
 
-/** */
+/**
+ * @brief Sets the send and receive timeouts on the client's socket.
+ * @param[in] tcp_client Client whose socket receives the timeout options.
+ * @return 0 on success, -1 on failure.
+ */
 static int set_socket_options(struct tcp_client *tcp_client) {
     assert(tcp_client != NULL);
     assert(tcp_client->socket != INVALID_SOCKET);
@@ -438,7 +462,11 @@ static int set_socket_options(struct tcp_client *tcp_client) {
     return 0;
 }
 
-/** */
+/**
+ * @brief Initializes the BearSSL client context and performs the TLS handshake.
+ * @param[in,out] tcp_client Client whose TLS context and I/O state are set up.
+ * @return 0 on success, -1 on failure.
+ */
 static int initialize_tls(struct tcp_client *tcp_client) {
     assert(tcp_client != NULL);
     assert(tcp_client->socket != INVALID_SOCKET);
@@ -464,7 +492,20 @@ static int initialize_tls(struct tcp_client *tcp_client) {
     return 0;
 }
 
-/** */
+/**
+ * @brief Processes one received chunk, parsing headers and payload once they are complete.
+ * @param[in,out] received_bytes Total bytes received so far; increased by res.
+ * @param[in] res Number of bytes in the newly received chunk.
+ * @param[in,out] recv_buffer Buffer holding all received bytes; null-terminated after each chunk.
+ * @param[in,out] headers_received Set to true once the headers have been parsed.
+ * @param[in,out] current_pos Position in recv_buffer used while parsing.
+ * @param[out] is_json_response Set to true if the response is JSON.
+ * @param[out] is_chunked Set to true if the response uses chunked transfer encoding.
+ * @param[out] missing_data Set to true if more data is needed to finish parsing.
+ * @param[in,out] payload Buffer that receives the decoded payload.
+ * @param[in,out] payload_received Set to true once the full payload has been received.
+ * @return 0 when the response is complete, 1 if more data is needed, -1 on failure.
+ */
 static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *headers_received, char **current_pos, bool *is_json_response, bool *is_chunked, bool *missing_data, char *payload, bool *payload_received) {
     assert(received_bytes != NULL);
     assert(res > 0);
@@ -557,7 +598,11 @@ static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *he
     return 1;
 }
 
-/** */
+/**
+ * @brief Shuts down and closes a socket.
+ * @param[in] socket_ctx Socket to shut down and close.
+ * @return 0 on success, -1 on failure.
+ */
 static int close_socket(SOCKET socket_ctx) {
     assert(socket_ctx != INVALID_SOCKET);
 
@@ -579,7 +624,13 @@ static int close_socket(SOCKET socket_ctx) {
     return res;
 }
 
-/** */
+/**
+ * @brief BearSSL callback that receives raw bytes from the socket.
+ * @param[in] ctx Pointer to the tcp_client_t whose socket is read.
+ * @param[out] buf Buffer that receives the bytes.
+ * @param[in] len Maximum number of bytes to read.
+ * @return Number of bytes read, or -1 on failure or closed connection.
+ */
 static int tls_read(void *ctx, unsigned char *buf, size_t len) {
     // NOTE: This function is adapted from the BearSSL library's example code.
 
@@ -618,7 +669,13 @@ static int tls_read(void *ctx, unsigned char *buf, size_t len) {
     return rlen;
 }
 
-/** */
+/**
+ * @brief BearSSL callback that sends raw bytes to the socket.
+ * @param[in] ctx Pointer to the tcp_client_t whose socket is written to.
+ * @param[in] buf Buffer holding the bytes to send.
+ * @param[in] len Number of bytes to send.
+ * @return Number of bytes sent, or -1 on failure.
+ */
 static int tls_write(void *ctx, const unsigned char *buf, size_t len) {
     // NOTE: This function is adapted from the BearSSL library's example code.
 

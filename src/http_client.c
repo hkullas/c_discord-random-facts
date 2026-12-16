@@ -423,7 +423,14 @@ int verify_end_of_data(const char *current_pos, const char *line_break, const ch
 
 /* ===== PRIVATE FUNCTIONS ================================================== */
 
-/** */
+/**
+ * @brief Validates one HTTP header line, accepting the status line first and then checking header fields.
+ * @param[in] header_line Null-terminated header or status line to validate.
+ * @param[in,out] status_line_accepted Set to true once the status line has been accepted.
+ * @param[out] is_json_response Set to true if the response is JSON.
+ * @param[out] is_chunked Set to true if the response uses chunked transfer encoding.
+ * @return 0 if the line is valid, -1 otherwise.
+ */
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked) {
     // NOTE: HTTP/1.X status line is different from HTTP/2 status line --> For now, only HTTP/1.1 is supported.
 
@@ -541,7 +548,11 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
     return 0;
 }
 
-/** */
+/**
+ * @brief Validates that an HTTP status line is HTTP/1.1 with a 200 OK status code.
+ * @param[in] header_line Null-terminated status line to validate.
+ * @return 0 if the status line is valid, -1 otherwise.
+ */
 static int validate_status_line(const char *header_line) {
     // NOTE: HTTP/1.X status line is different from HTTP/2 status line --> For now, only HTTP/1.1 is supported.
 
