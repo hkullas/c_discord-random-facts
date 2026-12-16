@@ -316,6 +316,8 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
 
     // TODO: Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
     if (create_socket(current_addr, &socket_ctx) != 0) {
+        (void)closesocket(socket_ctx);
+        socket_ctx = INVALID_SOCKET;
         freeaddrinfo(address_list);
         return -1;
     }
@@ -581,13 +583,18 @@ static int close_socket(SOCKET socket_ctx) {
 static int tls_read(void *ctx, unsigned char *buf, size_t len) {
     // NOTE: This function is adapted from the BearSSL library's example code.
 
+    assert(ctx != NULL);
+    assert(buf != NULL);
+    assert(len > 0U);
+    assert(len <= (size_t)INT_MAX);
+
     // =====
     // Callback for BearSSL to decrypt the data and to verify its integrity.
 
     tcp_client_t *tls_ctx = (tcp_client_t *)ctx;
 
-    if (tls_ctx == NULL || buf == NULL || len == 0U || len > (size_t)INT_MAX || tls_ctx->socket == INVALID_SOCKET) {
-        (void)fprintf(stderr, "%s:%d: Invalid parameters for tls_read\n", __FILE__, __LINE__);
+    if (tls_ctx->socket == INVALID_SOCKET) {
+        (void)fprintf(stderr, "%s:%d: Invalid socket for tls_read\n", __FILE__, __LINE__);
         return -1;
     }
 
@@ -615,13 +622,18 @@ static int tls_read(void *ctx, unsigned char *buf, size_t len) {
 static int tls_write(void *ctx, const unsigned char *buf, size_t len) {
     // NOTE: This function is adapted from the BearSSL library's example code.
 
+    assert(ctx != NULL);
+    assert(buf != NULL);
+    assert(len > 0U);
+    assert(len <= (size_t)INT_MAX);
+
     // =====
     // Callback for BearSSL to encrypt the data and to generate an authentication tag.
 
     tcp_client_t *tls_ctx = (tcp_client_t *)ctx;
 
-    if (tls_ctx == NULL || buf == NULL || len == 0U || len > (size_t)INT_MAX || tls_ctx->socket == INVALID_SOCKET) {
-        (void)fprintf(stderr, "%s:%d: Invalid parameters for tls_write\n", __FILE__, __LINE__);
+    if (tls_ctx->socket == INVALID_SOCKET) {
+        (void)fprintf(stderr, "%s:%d: Invalid socket for tls_write\n", __FILE__, __LINE__);
         return -1;
     }
 

@@ -6,6 +6,7 @@
 
 #include "json_handler.h"
 
+#include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -163,13 +164,12 @@ int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *
 static int jsoneq(const char *json, jsmntok_t *tok, const char *s) {
     // NOTE: This function is adapted from the jsmn library's example code.
 
+    assert(json != NULL);
+    assert(tok != NULL);
+    assert(s != NULL);
+
     // =====
     // Try to match the current token to the key.
-
-    if (json == NULL || tok == NULL || s == NULL) {
-        (void)fprintf(stderr, "%s:%d: Invalid parameters for jsoneq\n", __FILE__, __LINE__);
-        return -1;
-    }
 
     if (tok->type == JSMN_STRING && (int)strlen(s) == (tok->end - tok->start) && strncmp(json + tok->start, s, (size_t)(tok->end - tok->start)) == 0) {
         return 0;

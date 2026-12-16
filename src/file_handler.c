@@ -6,6 +6,7 @@
 
 #include "file_handler.h"
 
+#include <corecrt.h>
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -130,10 +131,11 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
 
     FILE *file = NULL;
     bool file_created = false;
-    errno = 0;
 
-    if (fopen_s(&file, IDENTIFIERS_FILE, "r") != 0) {
-        if (errno != ENOENT) {
+    errno_t res = fopen_s(&file, IDENTIFIERS_FILE, "r");
+
+    if (res != 0) {
+        if (res != ENOENT) {
             (void)fprintf(stderr, "%s:%d: Failed to open identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
             return -1;
         }

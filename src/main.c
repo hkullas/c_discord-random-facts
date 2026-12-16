@@ -4,6 +4,7 @@
 
 /* ===== INCLUDES ================================================== */
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -197,7 +198,9 @@ static int run(void) {
 
     if (parse_payload(payload_buffer, fact_buffer, identifier_buffer, source_buffer) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to parse HTTP payload\n", __FILE__, __LINE__);
-        return -1;
+        (void)cleanup(g_api_key, sizeof(g_api_key), &gemini_client);
+        (void)cleanup(d_api_key, sizeof(d_api_key), &discord_client);
+        return ERR_UNKNOWN;
     }
 
     // TODO: Validate the received data (fact, identifier, source) before proceeding -- e.g. replace all " with ', remove newlines, etc.
@@ -258,6 +261,7 @@ static int run(void) {
 
     if (cleanup(g_api_key, sizeof(g_api_key), &gemini_client) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to do a cleanup for %s\n", __FILE__, __LINE__, gemini_client.id);
+        (void)cleanup(d_api_key, sizeof(d_api_key), &discord_client);
         return ERR_UNKNOWN;
     }
 
@@ -275,7 +279,9 @@ static int run(void) {
 
 /** */
 static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_client) {
-    // NOTE: No need for general parameter assertions, because we do it before the targeted module specific cleanup functions.
+    assert(api_key != NULL);
+    assert(api_key_size > 0U);
+    assert(tcp_client != NULL);
 
     int res = 0;
 
@@ -299,10 +305,10 @@ static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_cl
     // =====
     // Do the WSA cleanup only after all TCP sockets have been closed.
 
-    if (tcp_client != NULL && strcmp(tcp_client->id, GEMINI)) {
+    if (tcp_client != NULL && strcmp(tcp_client->id, GEMINI) == 0) {
         gemini_connected = false;
     }
-    else if (tcp_client != NULL && strcmp(tcp_client->id, DISCORD)) {
+    else if (tcp_client != NULL && strcmp(tcp_client->id, DISCORD) == 0) {
         discord_connected = false;
     }
 
@@ -315,6 +321,8 @@ static int cleanup(char *api_key, size_t api_key_size, struct tcp_client *tcp_cl
 
 /** */
 static void wsa_cleanup(void) {
+    // NOTE: No harm done even if this has been called before, so no need for assertions.
+
     WSACleanup();
     wsa_initialized = false;
 }
