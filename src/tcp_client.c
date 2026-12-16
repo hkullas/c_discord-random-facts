@@ -2,6 +2,8 @@
  * @file tcp_client.c
  */
 
+/* ===== INCLUDES ================================================== */
+
 #include "tcp_client.h"
 
 #include <assert.h>
@@ -21,9 +23,9 @@
 #include "trust_anchors.h"
 
 #include "http_client.h"
-#include "json_handler.h"
 
-static int initialize_winsock(void);
+/* ===== PRIVATE PROTOTYPES ================================================== */
+
 static int create_and_connect_to_socket(struct tcp_client *tcp_client);
 static int get_address_list(const char *address, const char *port, struct addrinfo **address_list);
 static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx);
@@ -31,13 +33,34 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx);
 static int set_socket_options(struct tcp_client *tcp_client);
 static int initialize_tls(struct tcp_client *tcp_client);
 
-static int send_message(struct tcp_client *tcp_client, const char *request, int request_size);
 static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *headers_received, char **current_pos, bool *is_json_response, bool *is_chunked, bool *missing_data, char *payload, bool *payload_received);
 
 static int close_socket(SOCKET socket_ctx);
 
 static int tls_read(void *ctx, unsigned char *buf, size_t len);
 static int tls_write(void *ctx, const unsigned char *buf, size_t len);
+
+/* ===== PUBLIC FUNCTIONS ================================================== */
+
+int initialize_winsock(void) {
+
+    // =====
+    // Initialize and validate Winsock.
+
+    WSADATA wsa_data;
+
+    if (WSAStartup(MAKEWORD(2, 2), &wsa_data) != 0) {
+        (void)fprintf(stderr, "%s:%d: WSAStartup failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
+        return -1;
+    }
+
+    if (LOBYTE(wsa_data.wVersion) != 2 || HIBYTE(wsa_data.wVersion) != 2) {
+        (void)fprintf(stderr, "%s:%d: Winsock version 2.2 is not supported\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    return 0;
+}
 
 int setup_tcp_connection(struct tcp_client *tcp_client) {
     if (tcp_client == NULL) {
@@ -49,12 +72,8 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         return -1;
     }
 
-    // TODO: Only one Winsock initialization per program, need to move this to main.c instead.
-
-    if (initialize_winsock() != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to initialize Winsock\n", __FILE__, __LINE__);
-        return -1;
-    }
+    // =====
+    // Setup TCP client and connect.
 
     tcp_client->address = tcp_client->address != NULL ? tcp_client->address : DEFAULT_ADDRESS;
     tcp_client->port = tcp_client->port != NULL ? tcp_client->port : DEFAULT_PORT;
@@ -71,6 +90,9 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
         return -1;
     }
 
+    // =====
+    // Handle TLS (initialization, handshake, etc.)
+
     if (initialize_tls(tcp_client) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to initialize TLS context\n", __FILE__, __LINE__);
         return -1;
@@ -81,9 +103,9 @@ int setup_tcp_connection(struct tcp_client *tcp_client) {
     return 0;
 }
 
-int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key, const char *subject, char identifiers[][MAX_IDENTIFIER_SIZE + 2U], size_t identifiers_size) {
-    if (tcp_client == NULL || api_key == NULL || subject == NULL || identifiers == NULL || identifiers_size == 0U) {
-        (void)fprintf(stderr, "%s:%d: Invalid parameters for prepare_and_send_message\n", __FILE__, __LINE__);
+int send_message(struct tcp_client *tcp_client, const char *request, int request_size) {
+    if (tcp_client == NULL || request == NULL || request_size <= 0) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for send_message\n", __FILE__, __LINE__);
         return -1;
     }
     else if (tcp_client->socket == INVALID_SOCKET || tcp_client->is_connected == false) {
@@ -91,24 +113,55 @@ int prepare_and_send_message(struct tcp_client *tcp_client, const char *api_key,
         return -1;
     }
 
-    char request[MAX_REQUEST_SIZE] = {0};
-    int request_size = (int)sizeof(request);
+    // =====
+    // Make sure all the intended bytes will be sent, whether in chunks or not.
 
-    if (compose_http_request(tcp_client, api_key, subject, request, &request_size, identifiers, identifiers_size) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to create HTTP request\n", __FILE__, __LINE__);
-        return -1;
+    int res = 0;
+    int sent_bytes = 0;
+
+    while (sent_bytes < request_size) {
+        // NOTE: Apparently could also just use br_sslio_write_all() which would handle the loop internally, but since I have already done this pre-TLS implementation...
+        res = br_sslio_write(&tcp_client->io_ctx, (request + sent_bytes), (size_t)(request_size - sent_bytes));
+
+        if (res > 0) {
+            sent_bytes += res;
+            continue;
+        }
+        else if (res == SOCKET_ERROR) {
+            int error_code = WSAGetLastError();
+
+            if (error_code == WSAETIMEDOUT) {
+                (void)fprintf(stderr, "%s:%d: send timed out\n", __FILE__, __LINE__);
+            }
+            else {
+                (void)fprintf(stderr, "%s:%d: send failed: %d\n", __FILE__, __LINE__, error_code);
+            }
+
+            return -1;
+        }
+        else {
+            (void)fprintf(stderr, "%s:%d: An unexpected error occurred at send()\n", __FILE__, __LINE__);
+            return -1;
+        }
     }
 
-    if (send_message(tcp_client, request, request_size) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to send message\n", __FILE__, __LINE__);
+    // =====
+    // Validating before finalizing.
+
+    if (sent_bytes != request_size) {
+        (void)fprintf(stderr, "%s:%d: Sent bytes (%d) does not match request size (%d)\n", __FILE__, __LINE__, sent_bytes, request_size);
+        return -1;
+    }
+    else if (br_sslio_flush(&tcp_client->io_ctx) != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to flush SSL I/O buffer\n", __FILE__, __LINE__);
         return -1;
     }
 
     return 0;
 }
 
-int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identifier_buffer, char *source_buffer) {
-    if (tcp_client == NULL || fact_buffer == NULL || identifier_buffer == NULL || source_buffer == NULL) {
+int receive_data(struct tcp_client *tcp_client, char *payload_buffer) {
+    if (tcp_client == NULL || payload_buffer == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for receive_data\n", __FILE__, __LINE__);
         return -1;
     }
@@ -116,6 +169,9 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
         (void)fprintf(stderr, "%s:%d: TCP client (%s) is not connected\n", __FILE__, __LINE__, tcp_client->address);
         return -1;
     }
+
+    // =====
+    // Prepare for receiving response.
 
     char recv_buffer[MAX_RECEIVE_SIZE] = {0};
     int recv_buffer_size = (int)sizeof(recv_buffer);
@@ -128,9 +184,10 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
     bool is_chunked = false;
     bool missing_data = false;
 
-    char *current_pos = recv_buffer;
+    char *current_pos = payload_buffer;
 
-    char payload[MAX_RECV_PAYLOAD_SIZE] = {0};
+    // =====
+    // Receive the full response before returning.
 
     while (received_bytes < recv_buffer_size) {
         if (recv_buffer_size - received_bytes == 1) {
@@ -139,11 +196,10 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
         }
 
         // NOTE: Apparently could also just use br_sslio_read_all() which would handle the loop internally, but since I have already done this pre-TLS implementation...
-
         int res = br_sslio_read(&tcp_client->io_ctx, (recv_buffer + received_bytes), (size_t)(recv_buffer_size - received_bytes - 1));
 
         if (res > 0) {
-            int handle_res = handle_read(&received_bytes, res, recv_buffer, &headers_received, &current_pos, &is_json_response, &is_chunked, &missing_data, payload, &payload_received);
+            int handle_res = handle_read(&received_bytes, res, recv_buffer, &headers_received, &current_pos, &is_json_response, &is_chunked, &missing_data, payload_buffer, &payload_received);
 
             if (handle_res == 0) {
                 break;
@@ -178,11 +234,6 @@ int receive_data(struct tcp_client *tcp_client, char *fact_buffer, char *identif
         }
     }
 
-    if (parse_payload(payload, fact_buffer, identifier_buffer, source_buffer) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to parse HTTP payload\n", __FILE__, __LINE__);
-        return -1;
-    }
-
     return 0;
 }
 
@@ -191,6 +242,9 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for cleanup_tcp_client\n", __FILE__, __LINE__);
         return -1;
     }
+
+    // =====
+    // First close the TLS securely.
 
     int res = 0;
 
@@ -219,6 +273,9 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
         }
     }
 
+    // =====
+    // Then close the TCP socket itself (if need to).
+
     if (tcp_client->is_connected == true && tcp_client->socket != INVALID_SOCKET) {
         if (close_socket(tcp_client->socket) != 0) {
             (void)fprintf(stderr, "%s:%d: Failed to close socket for TCP client\n", __FILE__, __LINE__);
@@ -232,22 +289,7 @@ int cleanup_tcp_client(struct tcp_client *tcp_client) {
     return res;
 }
 
-/** */
-static int initialize_winsock(void) {
-    WSADATA wsa_data;
-
-    if (WSAStartup(MAKEWORD(2, 2), &wsa_data) != 0) {
-        (void)fprintf(stderr, "%s:%d: WSAStartup failed: %d\n", __FILE__, __LINE__, WSAGetLastError());
-        return -1;
-    }
-
-    if (LOBYTE(wsa_data.wVersion) != 2 || HIBYTE(wsa_data.wVersion) != 2) {
-        (void)fprintf(stderr, "%s:%d: Winsock version 2.2 is not supported\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    return 0;
-}
+/* ===== PRIVATE FUNCTIONS ================================================== */
 
 /** */
 static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
@@ -256,6 +298,9 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
     assert(tcp_client->socket == INVALID_SOCKET);
     assert(tcp_client->is_connected == false);
 
+    // =====
+    // Get the full address list.
+
     struct addrinfo *address_list = NULL;
 
     if (get_address_list(tcp_client->address, tcp_client->port, &address_list) != 0) {
@@ -263,9 +308,13 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
         return -1;
     }
 
+    // =====
+    // Attempt to create the socket and connect to it.
+
     struct addrinfo *current_addr = address_list;
     SOCKET socket_ctx = INVALID_SOCKET;
 
+    // TODO: Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
     if (create_socket(current_addr, &socket_ctx) != 0) {
         freeaddrinfo(address_list);
         return -1;
@@ -277,6 +326,9 @@ static int create_and_connect_to_socket(struct tcp_client *tcp_client) {
         freeaddrinfo(address_list);
         return -1;
     }
+
+    // =====
+    // Cleanups and validations/assertions.
 
     freeaddrinfo(address_list);
 
@@ -295,6 +347,9 @@ static int get_address_list(const char *address, const char *port, struct addrin
     assert(port != NULL);
     assert(*address_list == NULL);
 
+    // =====
+    // Both IPv4 and IPv6 are supported, two-way connection & byte stream, (obviously) TCP protocol.
+
     struct addrinfo options;
 
     ZeroMemory(&options, sizeof(options));
@@ -302,6 +357,9 @@ static int get_address_list(const char *address, const char *port, struct addrin
     options.ai_family = AF_UNSPEC;
     options.ai_socktype = SOCK_STREAM;
     options.ai_protocol = IPPROTO_TCP;
+
+    // =====
+    // Get the actual addresses based on the provided hostname and port (default for TLS: 443).
 
     int res = getaddrinfo(address, port, &options, address_list);
 
@@ -320,6 +378,9 @@ static int create_socket(struct addrinfo *current_addr, SOCKET *socket_ctx) {
     assert(current_addr != NULL);
     assert(*socket_ctx == INVALID_SOCKET);
 
+    // =====
+    // Attempt to create the socket for the provided address.
+
     *socket_ctx = socket(current_addr->ai_family, current_addr->ai_socktype, current_addr->ai_protocol);
 
     if (*socket_ctx == INVALID_SOCKET) {
@@ -337,14 +398,15 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
     assert(current_addr != NULL);
     assert(*socket_ctx != INVALID_SOCKET);
 
+    // =====
+    // Attempt to connect to the provided socket and address.
+
     int res = connect(*socket_ctx, current_addr->ai_addr, (int)current_addr->ai_addrlen);
 
     if (res == SOCKET_ERROR) {
         (void)fprintf(stderr, "%s:%d: Unable to connect to server: %d\n", __FILE__, __LINE__, WSAGetLastError());
         return -1;
     }
-
-    // TODO: Instead of trying only the first address, iterate through the list of addresses until a successful connection is made.
 
     assert(*socket_ctx != INVALID_SOCKET);
 
@@ -355,6 +417,9 @@ static int connect_to_server(struct addrinfo *current_addr, SOCKET *socket_ctx) 
 static int set_socket_options(struct tcp_client *tcp_client) {
     assert(tcp_client != NULL);
     assert(tcp_client->socket != INVALID_SOCKET);
+
+    // =====
+    // Only socket options (currnetly) needed are timeouts for both recv() and send().
 
     int timeout = SOCKET_TIMEOUT;
 
@@ -376,6 +441,9 @@ static int initialize_tls(struct tcp_client *tcp_client) {
     assert(tcp_client != NULL);
     assert(tcp_client->socket != INVALID_SOCKET);
 
+    // =====
+    // Full initialization of TLS via BearSSL.
+
     br_ssl_client_init_full(&tcp_client->ssl_ctx, &tcp_client->x509_ctx, TAs, TAs_NUM);
     br_ssl_engine_set_buffer(&tcp_client->ssl_ctx.eng, tcp_client->io_buffer, sizeof(tcp_client->io_buffer), 1);
 
@@ -395,58 +463,6 @@ static int initialize_tls(struct tcp_client *tcp_client) {
 }
 
 /** */
-static int send_message(struct tcp_client *tcp_client, const char *request, int request_size) {
-    assert(tcp_client != NULL);
-    assert(request != NULL);
-
-    // (void)printf("Sending to: %s:%s", tcp_client->address, tcp_client->port);
-    // (void)printf("Sending %d bytes\n", request_size);
-    // (void)printf("Sending data:\n%s\n\n", request);
-
-    int res = 0;
-    int sent_bytes = 0;
-
-    while (sent_bytes < request_size) {
-        // NOTE: Apparently could also just use br_sslio_write_all() which would handle the loop internally, but since I have already done this pre-TLS implementation...
-
-        res = br_sslio_write(&tcp_client->io_ctx, (request + sent_bytes), (size_t)(request_size - sent_bytes));
-
-        if (res > 0) {
-            sent_bytes += res;
-            continue;
-        }
-        else if (res == SOCKET_ERROR) {
-            int error_code = WSAGetLastError();
-
-            if (error_code == WSAETIMEDOUT) {
-                (void)fprintf(stderr, "%s:%d: send timed out\n", __FILE__, __LINE__);
-            }
-            else {
-                (void)fprintf(stderr, "%s:%d: send failed: %d\n", __FILE__, __LINE__, error_code);
-            }
-
-            return -1;
-        }
-        else {
-            (void)fprintf(stderr, "%s:%d: An unexpected error occurred at send()\n", __FILE__, __LINE__);
-            return -1;
-        }
-    }
-
-    if (sent_bytes != request_size) {
-        (void)fprintf(stderr, "%s:%d: Sent bytes (%d) does not match request size (%d)\n", __FILE__, __LINE__, sent_bytes, request_size);
-        return -1;
-    }
-
-    if (br_sslio_flush(&tcp_client->io_ctx) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to flush SSL I/O buffer\n", __FILE__, __LINE__);
-        return -1;
-    }
-
-    return 0;
-}
-
-/** */
 static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *headers_received, char **current_pos, bool *is_json_response, bool *is_chunked, bool *missing_data, char *payload, bool *payload_received) {
     assert(received_bytes != NULL);
     assert(res > 0);
@@ -459,14 +475,17 @@ static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *he
     assert(payload != NULL);
     assert(payload_received != NULL);
 
+    // =====
+    // Prepare handling next chunk of data.
+
     static const char line_break[] = "\r\n";
     static const char zero_chunk[] = "0\r\n";
 
-    // (void)printf("Received %d bytes\n", res);
-    // (void)printf("Received data:\n%s\n\n", (recv_buffer + *received_bytes));
-
     *received_bytes += res;
     recv_buffer[*received_bytes] = '\0';
+
+    // =====
+    // Parse headers only after knowing for sure all of the headers have been received.
 
     if (*headers_received == false) {
         static const char separator[] = "\r\n\r\n";
@@ -485,6 +504,9 @@ static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *he
 
         *current_pos += strlen(line_break);
     }
+
+    // =====
+    // Parse payload/chunks only after not missing any crucial data in them anymore.
 
     const char *received_end = recv_buffer + *received_bytes;
 
@@ -514,6 +536,9 @@ static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *he
         *payload_received = true;
     }
 
+    // =====
+    // As per proper and secure HTTP/1.1 client implementation, make sure that the end of the received data is also properly validated.
+
     if (*payload_received == true) {
         if (verify_end_of_data(*current_pos, line_break, zero_chunk, missing_data, received_end) != 0) {
             (void)fprintf(stderr, "%s:%d: Failed to verify end of HTTP payload\n", __FILE__, __LINE__);
@@ -534,6 +559,9 @@ static int handle_read(int *received_bytes, int res, char *recv_buffer, bool *he
 static int close_socket(SOCKET socket_ctx) {
     assert(socket_ctx != INVALID_SOCKET);
 
+    // =====
+    // Shutdown/disconnect and close the socket.
+
     int res = 0;
 
     if (shutdown(socket_ctx, SD_BOTH) == SOCKET_ERROR) {
@@ -552,6 +580,9 @@ static int close_socket(SOCKET socket_ctx) {
 /** */
 static int tls_read(void *ctx, unsigned char *buf, size_t len) {
     // NOTE: This function is adapted from the BearSSL library's example code.
+
+    // =====
+    // Callback for BearSSL to decrypt the data and to verify its integrity.
 
     tcp_client_t *tls_ctx = (tcp_client_t *)ctx;
 
@@ -583,6 +614,9 @@ static int tls_read(void *ctx, unsigned char *buf, size_t len) {
 /** */
 static int tls_write(void *ctx, const unsigned char *buf, size_t len) {
     // NOTE: This function is adapted from the BearSSL library's example code.
+
+    // =====
+    // Callback for BearSSL to encrypt the data and to generate an authentication tag.
 
     tcp_client_t *tls_ctx = (tcp_client_t *)ctx;
 

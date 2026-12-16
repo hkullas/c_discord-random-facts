@@ -43,8 +43,8 @@ Slightly altered version of [P10](https://spinroot.com/gerard/pdf/P10.pdf) is us
 
 #### Additional
 
-- [BearSSL](https://www.bearssl.org/)
-- [zserge/jsmn](https://github.com/zserge/jsmn)
+- [TLS (BearSSL)](https://www.bearssl.org/)
+- [JSON parser (zserge/jsmn)](https://github.com/zserge/jsmn)
 - [Gemini API](https://aistudio.google.com/docs?codelanguage=rest)
 - [Discord API](https://docs.discord.com/developers/reference)
 

@@ -2,6 +2,8 @@
  * @file file_handler.c
  */
 
+/* ===== INCLUDES ================================================== */
+
 #include "file_handler.h"
 
 #include <ctype.h>
@@ -13,18 +15,26 @@
 
 #include "json_handler.h"
 
-int read_api_key(char *api_key, size_t size) {
+/* ===== PUBLIC FUNCTIONS ================================================== */
+
+int read_api_key(const char *api_key_file, char *api_key, size_t size) {
     if (api_key == NULL || size <= 1U || size > INT_MAX) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for read_api_key\n", __FILE__, __LINE__);
         return -1;
     }
 
+    // =====
+    // Open the file.
+
     FILE *file = NULL;
 
-    if (fopen_s(&file, G_API_KEY_FILE, "rb") != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to open API key file: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
+    if (fopen_s(&file, api_key_file, "rb") != 0) {
+        (void)fprintf(stderr, "%s:%d: Failed to open API key file: %s\n", __FILE__, __LINE__, api_key_file);
         return -1;
     }
+
+    // =====
+    // Read one char at a time to extract the API key.
 
     size_t i = 0;
 
@@ -33,7 +43,7 @@ int read_api_key(char *api_key, size_t size) {
 
         if (c == EOF) {
             if (!feof(file)) {
-                (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
+                (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, api_key_file);
                 (void)fclose(file);
                 (void)cleanup_api_key(api_key, size);
                 return -1;
@@ -43,7 +53,6 @@ int read_api_key(char *api_key, size_t size) {
         }
 
         // NOTE: API key is a single token; content after the first whitespace or NUL is intentionally ignored.
-
         if (isspace((unsigned char)c) || c == '\0') {
             break;
         }
@@ -53,11 +62,13 @@ int read_api_key(char *api_key, size_t size) {
 
     api_key[i] = '\0';
 
+    // =====
+    // Make sure that we reached the end of line/file.
+
     if (i == size - 1U) {
         int next_c = fgetc(file);
 
         // NOTE: API key is a single token; content after the first whitespace or NUL is intentionally ignored.
-
         if (next_c != EOF && !isspace((unsigned char)next_c) && next_c != '\0') {
             (void)fprintf(stderr, "%s:%d: API key exceeds maximum length of %zu characters\n", __FILE__, __LINE__, size - 1U);
             (void)fclose(file);
@@ -65,21 +76,24 @@ int read_api_key(char *api_key, size_t size) {
             return -1;
         }
         else if (next_c == EOF && ferror(file)) {
-            (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
+            (void)fprintf(stderr, "%s:%d: Error reading API key file: %s\n", __FILE__, __LINE__, api_key_file);
             (void)fclose(file);
             (void)cleanup_api_key(api_key, size);
             return -1;
         }
     }
 
+    // =====
+    // Necessary cleanup and simple validation.
+
     if (fclose(file) != 0) {
-        (void)fprintf(stderr, "%s:%d: Failed to close API key file: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
+        (void)fprintf(stderr, "%s:%d: Failed to close API key file: %s\n", __FILE__, __LINE__, api_key_file);
         (void)cleanup_api_key(api_key, size);
         return -1;
     }
 
     if (api_key[0] == '\0') {
-        (void)fprintf(stderr, "%s:%d: API key file is empty: %s\n", __FILE__, __LINE__, G_API_KEY_FILE);
+        (void)fprintf(stderr, "%s:%d: API key file is empty: %s\n", __FILE__, __LINE__, api_key_file);
         (void)cleanup_api_key(api_key, size);
         return -1;
     }
@@ -92,6 +106,9 @@ int cleanup_api_key(char *api_key, size_t size) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for cleanup_api_key\n", __FILE__, __LINE__);
         return -1;
     }
+
+    // =====
+    // Erase API key from the memory.
 
     volatile unsigned char *volatile_api_key = (volatile unsigned char *)api_key;
 
@@ -107,6 +124,9 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
         (void)fprintf(stderr, "%s:%d: Invalid parameters for get_fact_identifiers\n", __FILE__, __LINE__);
         return -1;
     }
+
+    // =====
+    // Open the identifiers file, or create one if one did not already exist.
 
     FILE *file = NULL;
     bool file_created = false;
@@ -143,6 +163,9 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
             return -1;
         }
     }
+
+    // =====
+    // Extract the identifiers into an array of strings.
 
     size_t current_index = 0;
 
@@ -185,6 +208,9 @@ int get_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t ide
         }
     }
 
+    // =====
+    // Necessary cleanup.
+
     if (fclose(file) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to close identifiers file: %s\n", __FILE__, __LINE__, IDENTIFIERS_FILE);
         return -1;
@@ -198,6 +224,9 @@ int write_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t i
         (void)fprintf(stderr, "%s:%d: Invalid parameters for write_fact_identifiers\n", __FILE__, __LINE__);
         return -1;
     }
+
+    // =====
+    // Open the identifiers file and get the count from the array of strings.
 
     FILE *file = NULL;
 
@@ -215,6 +244,9 @@ int write_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t i
 
         items++;
     }
+
+    // =====
+    // Write the previous identifiers and the identifier from the latest fact response to a temporary file.
 
     const int start_index = items < (int)identifiers_size ? 0 : 1;
 
@@ -236,6 +268,9 @@ int write_fact_identifiers(char identifiers[][MAX_IDENTIFIER_SIZE + 2], size_t i
             return -1;
         }
     }
+
+    // =====
+    // Necessary cleanup and remove-rename shenanigans.
 
     if (fclose(file) != 0) {
         (void)fprintf(stderr, "%s:%d: Failed to close identifiers file: %s\n", __FILE__, __LINE__, TEMP_IDENTIFIERS_FILE);

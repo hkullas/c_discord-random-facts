@@ -98,4 +98,8 @@ target_compile_options(
             -Wfloat-equal
             -Wbidi-chars=any,ucn
             -O2
+            # -fanalyzer
+            # -fsanitize=address
+            # -fsanitize=undefined
+            # -fsanitize=thread
 )

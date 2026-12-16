@@ -2,6 +2,8 @@
  * @file http_client.c
  */
 
+/* ===== INCLUDES ================================================== */
+
 #include "http_client.h"
 
 #include <assert.h>
@@ -15,18 +17,10 @@
 #include "json_handler.h"
 #include "tcp_client.h"
 
-/*
-static const char D_POST_REQUEST_TEMPLATE[] =
-    "POST /api/v10/channels/%s/messages HTTP/1.1\r\n"
-    "Host: discord.com\r\n"
-    "Authorization: Bot %s\r\n"
-    "User-Agent: DiscordBot (https://github.com/hkullas/c_discord-random-facts, 0.1)\r\n"
-    "Content-Type: application/json\r\n"
-    "Content-Length: %d\r\n"
-    "Connection: close\r\n"
-    "\r\n"
-    "{\"content\":\"%d\"}";
-*/
+/* ===== VARIABLES ================================================== */
+
+// TODO: Find a better way to get/set the correct channel ID.
+static const char CHANNEL_ID[] = "810118563851272242";
 
 static const char G_POST_REQUEST_TEMPLATE[] =
     "POST /v1/models/gemini-3.1-flash-lite:generateContent HTTP/1.1\r\n"
@@ -98,14 +92,37 @@ static const char *FACT_AUDIENCES[] = {
     "dreamer", "innovator", "visionary", "leader", "explorer"
 };
 
+static const char D_POST_REQUEST_TEMPLATE[] =
+    "POST /api/v10/channels/%s/messages HTTP/1.1\r\n"
+    "Host: %s\r\n"
+    "Authorization: Bot %s\r\n"
+    "User-Agent: DiscordBot (https://github.com/hkullas/c_discord-random-facts, 0.1)\r\n"
+    "Content-Type: application/json\r\n"
+    "Content-Length: %d\r\n"
+    "Connection: close\r\n"
+    "\r\n"
+    "%s"; // {\"content\":\"%s [%s]\"}";
+
+static const char D_PAYLOAD_TEMPLATE[] =
+    "{"
+        "\"content\":\"%s [%s]\""
+    "}";
+
+/* ===== PRIVATE PROTOTYPES ================================================== */
+
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked);
 static int validate_status_line(const char *header_line);
 
-int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size, char identifiers[][MAX_IDENTIFIER_SIZE + 2U], size_t identifiers_size) {
+/* ===== PUBLIC FUNCTIONS ================================================== */
+
+int compose_gemini_request(tcp_client_t *tcp_client, const char *api_key, const char *subject, char *request, int *request_size, char identifiers[][MAX_IDENTIFIER_SIZE + 2U], size_t identifiers_size) {
     if (tcp_client == NULL || api_key == NULL || subject == NULL || request == NULL || request_size == NULL || identifiers == NULL || identifiers_size == 0U) {
-        (void)fprintf(stderr, "%s:%d: Invalid parameters for compose_http_request\n", __FILE__, __LINE__);
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for compose_gemini_request\n", __FILE__, __LINE__);
         return -1;
     }
+
+    // =====
+    // Compose hostname from the given address and port.
 
     char hostname[MAX_HOSTNAME_SIZE] = {0};
     size_t hostname_size = sizeof(hostname);
@@ -116,6 +133,9 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         return -1;
     }
 
+    // =====
+    // Compose the user prompt that is send to Gemini as "the user".
+
     char user_prompt[MAX_USER_PROMPT_SIZE] = {0};
     size_t user_prompt_size = sizeof(user_prompt);
     int user_prompt_res = snprintf(user_prompt, user_prompt_size, G_USER_PROMPT_TEMPLATE, subject);
@@ -124,6 +144,9 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         (void)fprintf(stderr, "%s:%d: Failed to compose user_prompt\n", __FILE__, __LINE__);
         return -1;
     }
+
+    // =====
+    // Compose the persona for the "fact teller".
 
     const char *fact_teller = FACT_TELLERS[rand() % (int)(sizeof(FACT_TELLERS) / sizeof(FACT_TELLERS[0]))];
     const char *fact_time = FACT_TIMES[rand() % (int)(sizeof(FACT_TIMES) / sizeof(FACT_TIMES[0]))];
@@ -154,6 +177,9 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         }
     }
 
+    // =====
+    // Compose the system instructions based on the persona and rules for the Gemini.
+
     char system_prompt[MAX_SYSTEM_PROMPT_SIZE] = {0};
     size_t system_prompt_size = sizeof(system_prompt);
     int system_prompt_res = snprintf(system_prompt, system_prompt_size, G_SYSTEM_INSTRUCTION_TEMPLATE, fact_teller, fact_time, fact_audience, previous_identifiers);
@@ -162,6 +188,9 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         (void)fprintf(stderr, "%s:%d: Failed to compose system_prompt\n", __FILE__, __LINE__);
         return -1;
     }
+
+    // =====
+    // Compose the payload from the user prompt and system instruction.
 
     char payload[MAX_REQ_PAYLOAD_SIZE] = {0};
     size_t payload_size = sizeof(payload);
@@ -172,7 +201,55 @@ int compose_http_request(tcp_client_t *tcp_client, const char *api_key, const ch
         return -1;
     }
 
+    // =====
+    // Finally, compose the entire request to be sent to Gemini.
+
     int request_res = snprintf(request, MAX_REQUEST_SIZE, G_POST_REQUEST_TEMPLATE, hostname, api_key, (int)strlen(payload), payload);
+
+    if (request_res < 0 || request_res >= (int)MAX_REQUEST_SIZE) {
+        (void)fprintf(stderr, "%s:%d: Failed to compose request\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    *request_size = request_res;
+
+    return 0;
+}
+
+int compose_discord_request(tcp_client_t *tcp_client, const char *api_key, const char *fact, const char *source, char *request, int *request_size) {
+    if (tcp_client == NULL || api_key == NULL || fact == NULL || source == NULL || request == NULL || request_size == NULL) {
+        (void)fprintf(stderr, "%s:%d: Invalid parameters for compose_discord_request\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    // =====
+    // Compose hostname from the given address and port.
+
+    char hostname[MAX_HOSTNAME_SIZE] = {0};
+    size_t hostname_size = sizeof(hostname);
+    int hostname_res = snprintf(hostname, hostname_size, "%s:%s", tcp_client->address, tcp_client->port);
+
+    if (hostname_res < 0 || hostname_res >= (int)hostname_size) {
+        (void)fprintf(stderr, "%s:%d: Failed to compose hostname\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    // =====
+    // Compose the payload from the fact and source received from Gemini.
+
+    char payload[MAX_REQ_PAYLOAD_SIZE] = {0};
+    size_t payload_size = sizeof(payload);
+    int payload_res = snprintf(payload, payload_size, D_PAYLOAD_TEMPLATE, fact, source);
+
+    if (payload_res < 0 || payload_res >= (int)payload_size) {
+        (void)fprintf(stderr, "%s:%d: Failed to compose payload\n", __FILE__, __LINE__);
+        return -1;
+    }
+
+    // =====
+    // Finally, compose the entire request to be sent to the correct Discord server/channel.
+
+    int request_res = snprintf(request, MAX_REQUEST_SIZE, D_POST_REQUEST_TEMPLATE, CHANNEL_ID, hostname, api_key, (int)strlen(payload), payload);
 
     if (request_res < 0 || request_res >= (int)MAX_REQUEST_SIZE) {
         (void)fprintf(stderr, "%s:%d: Failed to compose request\n", __FILE__, __LINE__);
@@ -190,12 +267,16 @@ int parse_headers(char **current_pos, const char *line_break, bool *is_json_resp
         return -1;
     }
 
+    // =====
+    // Parse all the headers once all of them have been received.
+
     size_t header_count = 0U;
     bool status_line_accepted = false;
 
     while (header_count < MAX_HEADERS_COUNT && strncmp(*current_pos, line_break, strlen(line_break)) != 0) {
         char *line_end = strstr(*current_pos, line_break);
 
+        // NOTE: Make sure the end of the header line can be found before validating it, otherwise it is malformed.
         if (line_end == NULL) {
             (void)fprintf(stderr, "%s:%d: Failed to find end of header line\n", __FILE__, __LINE__);
             return -1;
@@ -213,6 +294,9 @@ int parse_headers(char **current_pos, const char *line_break, bool *is_json_resp
         header_count++;
     }
 
+    // =====
+    // Per Coding Standards, all loops are limited so validate that all headers were received.
+
     if (header_count == MAX_HEADERS_COUNT && strncmp(*current_pos, line_break, strlen(line_break)) != 0) {
         (void)fprintf(stderr, "%s:%d: Exceeded maximum number of headers (%d)\n", __FILE__, __LINE__, (int)MAX_HEADERS_COUNT);
         return -1;
@@ -227,15 +311,22 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
         return -1;
     }
 
+    // =====
+    // Parse chunks individually as they are received.
+
     size_t chunks_count = 0;
 
     while (chunks_count < MAX_CHUNKS_COUNT && strncmp(*current_pos, zero_chunk, strlen(zero_chunk)) != 0) {
         char *size_line_end = strstr(*current_pos, line_break);
 
+        // NOTE: If we are missing some of the chunk size, return early and wait for more data before proceeding.
         if (size_line_end == NULL) {
             *missing_data = true;
             break;
         }
+
+        // =====
+        // Get the expected size of the received chunk for later validation.
 
         *size_line_end = '\0';
         errno = 0;
@@ -248,18 +339,22 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
             return -1;
         }
 
-        size_t chunk_len = (size_t)chunk_size;
-
         if (end == *current_pos || *end != '\0' || errno == ERANGE) {
             (void)fprintf(stderr, "%s:%d: Failed to parse chunk size: %s\n", __FILE__, __LINE__, *current_pos);
             return -1;
         }
+
+        size_t chunk_len = (size_t)chunk_size;
+
+        // =====
+        // Make sure we have the full chunk available to validate it.
 
         *size_line_end = '\r';
 
         char *chunk_data_start = size_line_end + strlen(line_break);
         size_t available_data = (size_t)(received_end - chunk_data_start);
 
+        // NOTE: If we are missing data from this chunk, return early and wait for more before proceeding.
         if (available_data < chunk_len + (size_t)strlen(line_break)) {
             *missing_data = true;
             break;
@@ -290,6 +385,9 @@ int parse_chunks(char **current_pos, const char *line_break, const char *zero_ch
         chunks_count++;
     }
 
+    // =====
+    // Per Coding Standards, all loops are limited so validate that all chunks were received.
+
     if (chunks_count == MAX_CHUNKS_COUNT && strncmp(*current_pos, zero_chunk, strlen(zero_chunk)) != 0) {
         (void)fprintf(stderr, "%s:%d: Exceeded maximum number of chunks (%d)\n", __FILE__, __LINE__, (int)MAX_CHUNKS_COUNT);
         return -1;
@@ -303,6 +401,9 @@ int verify_end_of_data(const char *current_pos, const char *line_break, const ch
         (void)fprintf(stderr, "%s:%d: Invalid parameters for verify_end_of_data\n", __FILE__, __LINE__);
         return -1;
     }
+
+    // =====
+    // Even though all headers and payload/chunks have been validated, make sure the end of the received data is not malformed.
 
     size_t available_data = (size_t)(received_end - current_pos);
 
@@ -320,14 +421,19 @@ int verify_end_of_data(const char *current_pos, const char *line_break, const ch
     return 0;
 }
 
+/* ===== PRIVATE FUNCTIONS ================================================== */
+
 /** */
 static int validate_header(const char *header_line, bool *status_line_accepted, bool *is_json_response, bool *is_chunked) {
+    // NOTE: HTTP/1.X status line is different from HTTP/2 status line --> For now, only HTTP/1.1 is supported.
+
     assert(header_line != NULL);
     assert(status_line_accepted != NULL);
     assert(is_json_response != NULL);
     assert(is_chunked != NULL);
 
-    // NOTE: HTTP/1.X status line is different from HTTP/2 status line, so for now only HTTP/1.1 is supported.
+    // =====
+    // NOTE: Validate the status line first as it should always be the first one.
 
     if (*status_line_accepted == false) {
         if (strchr(header_line, ':') != NULL) {
@@ -345,6 +451,9 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
         return 0;
     }
 
+    // =====
+    // Make sure all the other non-status header lines are initially valid.
+
     if (strchr(header_line, ':') == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid header line: '%s'\n", __FILE__, __LINE__, header_line);
         return -1;
@@ -353,6 +462,9 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
         (void)fprintf(stderr, "%s:%d: Header line exceeds maximum length of %d characters: '%s'\n", __FILE__, __LINE__, (int)(MAX_HEADER_SIZE - 1), header_line);
         return -1;
     }
+
+    // =====
+    // Since header field names and values (that this program cares about) are case-insensitive, lowercase them.
 
     char lowercase_header_line[MAX_HEADER_SIZE] = {0};
     int current_char = 0;
@@ -363,6 +475,9 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
     }
 
     lowercase_header_line[current_char] = '\0';
+
+    // =====
+    // Split the header line into field name and value for separate validation.
 
     char *colon_pos = strchr(lowercase_header_line, ':');
     char *value_start_pos = NULL;
@@ -387,6 +502,9 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
     value_end_pos[1] = '\0';
 
     const int value_len = (int)(value_end_pos - value_start_pos);
+
+    // =====
+    // Validate the header field values based on expected/necessary header field names (for this program).
 
     static const char *content_type = "content-type:";
     static const char *transfer_encoding = "transfer-encoding:";
@@ -425,17 +543,26 @@ static int validate_header(const char *header_line, bool *status_line_accepted, 
 
 /** */
 static int validate_status_line(const char *header_line) {
+    // NOTE: HTTP/1.X status line is different from HTTP/2 status line --> For now, only HTTP/1.1 is supported.
+
     assert(header_line != NULL);
 
-    const char *http_version = "HTTP/1.1 ";
+    // =====
+    // Validate the HTTP version.
+
+    static const char *http_version = "HTTP/1.1 ";
 
     if (strncmp(header_line, http_version, strlen(http_version)) != 0) {
         (void)fprintf(stderr, "%s:%d: Invalid HTTP version in status line: '%s'\n", __FILE__, __LINE__, header_line);
         return -1;
     }
 
+    // =====
+    // Validate the status code.
+
+    static const int status_code_ok = 200;
+    static const int status_code_length = 3;
     const char *current_pos = header_line + strlen(http_version);
-    const int status_code_length = 3;
 
     errno = 0;
 
@@ -447,7 +574,7 @@ static int validate_status_line(const char *header_line) {
         return -1;
     }
 
-    if ((size_t)status_code != 200) {
+    if ((size_t)status_code != status_code_ok) {
         (void)fprintf(stderr, "%s:%d: Received non-200 status code: %ld: '%s'\n", __FILE__, __LINE__, status_code, current_pos);
         return -1;
     }

@@ -2,6 +2,8 @@
  * @file json_handler.c
  */
 
+/* ===== INCLUDES ================================================== */
+
 #include "json_handler.h"
 
 #include <stdbool.h>
@@ -10,24 +12,41 @@
 
 #include <jsmn.h>
 
+/* ===== PRIVATE PROTOTYPES ================================================== */
+
 static int jsoneq(const char *json, jsmntok_t *tok, const char *s);
 
+/* ===== PUBLIC FUNCTIONS ================================================== */
+
 int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *source_buffer) {
+    // TODO: A more sophisticated algorithm could be used here to make it generally more adoptable and useful.
+
     if (json == NULL || fact_buffer == NULL || identifier_buffer == NULL || source_buffer == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for parse_payload\n", __FILE__, __LINE__);
         return -1;
     }
 
+    // =====
+    // Setup to extract certain values from a JSON payload.
+
+    static const int runs = 2;
     char text[MAX_TOKEN_SIZE] = {0};
     bool fact_found = false;
 
     jsmn_parser parser;
     jsmntok_t tokens[MAX_JSON_TOKENS] = {0};
 
-    for (int i = 0; i < 2; i++) {
+    // =====
+    // First run is to get the 'text' which contains JSON string.
+    // Second run is to extract the fact, identifier and source values from the JSON string.
+
+    for (int i = 0; i < runs; i++) {
         jsmn_init(&parser);
 
         int tok = jsmn_parse(&parser, json, strlen(json), tokens, MAX_JSON_TOKENS);
+
+        // =====
+        // Validate that initialization and parsing is ok.
 
         if (tok < 0) {
             (void)fprintf(stderr, "%s:%d: Expected token capacity (%d) reached in json:\n%s\n", __FILE__, __LINE__, (int)MAX_JSON_TOKENS, json);
@@ -41,6 +60,9 @@ int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *
             (void)fprintf(stderr, "%s:%d: Expected JSON object at root of json:\n%s\n", __FILE__, __LINE__, json);
             return -1;
         }
+
+        // =====
+        // Loop the key-value pairs and find the match to extract the value(s).
 
         for (int j = 1; j < tok - 1; j++) {
             int token_size = tokens[j + 1].end - tokens[j + 1].start;
@@ -105,6 +127,9 @@ int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *
 
         int current_char = 0;
 
+        // =====
+        // Decode the "text" value to get rid of quotation marks and escaped newlines before passing it to jsmn parser.
+
         while (text[current_char] != '\0' && current_char < (int)(sizeof(text) - 1)) {
             if (text[current_char] == '\\' && text[current_char + 1] == '"') {
                 memmove(&text[current_char], &text[current_char + 1], strlen(&text[current_char + 1]) + 1);
@@ -121,6 +146,9 @@ int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *
         json = text;
     }
 
+    // =====
+    // Validate that all the required information was successfully found and extracted.
+
     if (fact_buffer[0] == '\0' || identifier_buffer[0] == '\0' || source_buffer[0] == '\0') {
         (void)fprintf(stderr, "%s:%d: Missing required fields in json:\n%s\n", __FILE__, __LINE__, json);
         return -1;
@@ -129,9 +157,14 @@ int parse_payload(char *json, char *fact_buffer, char *identifier_buffer, char *
     return 0;
 }
 
+/* ===== PRIVATE FUNCTIONS ================================================== */
+
 /** */
 static int jsoneq(const char *json, jsmntok_t *tok, const char *s) {
     // NOTE: This function is adapted from the jsmn library's example code.
+
+    // =====
+    // Try to match the current token to the key.
 
     if (json == NULL || tok == NULL || s == NULL) {
         (void)fprintf(stderr, "%s:%d: Invalid parameters for jsoneq\n", __FILE__, __LINE__);

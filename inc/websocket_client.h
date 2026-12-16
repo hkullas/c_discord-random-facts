@@ -5,6 +5,8 @@
 #ifndef WEBSOCKET_CLIENT_H
 #define WEBSOCKET_CLIENT_H
 
+/* ===== PUBLIC PROTOTYPES ================================================== */
+
 /** */
 void temp(void);
 
