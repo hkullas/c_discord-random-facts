@@ -6,7 +6,7 @@ A simple Discord bot written in C that asks, based on the user input, random fac
 
 ##### TODO
 
-__WebSocket connection and for the bot to listen for commands in the Discord channel.__
+_WebSocket connection and for the bot to listen for commands in the Discord channel._
 
 ## Purpose
 
