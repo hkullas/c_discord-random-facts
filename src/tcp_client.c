@@ -184,7 +184,7 @@ int receive_data(struct tcp_client *tcp_client, char *payload_buffer) {
     bool is_chunked = false;
     bool missing_data = false;
 
-    char *current_pos = payload_buffer;
+    char *current_pos = recv_buffer;
 
     // =====
     // Receive the full response before returning.
